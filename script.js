@@ -653,6 +653,10 @@ class Game {
       best: document.getElementById('best-val'),
       level: document.getElementById('level-val'),
       lines: document.getElementById('lines-val'),
+      timer: document.getElementById('timer-val'),
+      lives: document.getElementById('lives-val'),
+      progressText: document.getElementById('progress-text'),
+      progressFill: document.getElementById('progress-fill'),
       btnStart: document.getElementById('btn-start'),
       btnPause: document.getElementById('btn-pause'),
       btnMute: document.getElementById('btn-mute')
@@ -670,6 +674,8 @@ class Game {
     this.score = 0;
     this.lines = 0;
     this.level = 1;
+    this.lives = 3;
+    this.elapsedTime = 0;
     this.dropTimer = 0;
     this.lastTime = 0;
 
@@ -694,6 +700,8 @@ class Game {
     this.score = 0;
     this.lines = 0;
     this.level = 1;
+    this.lives = 3;
+    this.elapsedTime = 0;
     this.holdPiece = null;
     this.canHold = true;
     this.nextPiece = this.createPiece();
@@ -868,6 +876,16 @@ class Game {
     this.ui.best.textContent = Math.max(this.highScore, this.score);
     this.ui.level.textContent = this.level;
     this.ui.lines.textContent = this.lines;
+
+    const mins = String(Math.floor(this.elapsedTime / 60)).padStart(2, '0');
+    const secs = String(Math.floor(this.elapsedTime % 60)).padStart(2, '0');
+    this.ui.timer.textContent = `${mins}:${secs}`;
+
+    this.ui.lives.textContent = '❤️'.repeat(Math.max(0, this.lives)) || '💔';
+
+    const pct = (this.lines % 10) * 10;
+    this.ui.progressText.textContent = `${pct}%`;
+    this.ui.progressFill.style.width = `${pct}%`;
   }
 
   loop(now) {
@@ -875,11 +893,14 @@ class Game {
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
+    this.elapsedTime += dt;
     this.dropTimer += dt;
     if (this.dropTimer >= this.getDropInterval()) {
       this.dropTimer = 0;
       this.softDrop();
     }
+
+    this.updateHUD();
 
     this.particles.update(dt);
     const ghostY = this.activePiece ? this.getGhostY() : 0;

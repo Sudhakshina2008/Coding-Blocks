@@ -72,20 +72,41 @@
 
         <div class="panel-card stats-card">
           <div class="stat-item">
-            <span class="stat-label">SCORE</span>
+            <span class="stat-label">🏆 SCORE</span>
             <span id="score-val" class="stat-value">0</span>
           </div>
           <div class="stat-item">
-            <span class="stat-label">HIGH SCORE</span>
+            <span class="stat-label">⭐ HIGH SCORE</span>
             <span id="best-val" class="stat-value accent">0</span>
           </div>
-          <div class="stat-item">
-            <span class="stat-label">LEVEL</span>
-            <span id="level-val" class="stat-value">1</span>
+          <div class="stat-row">
+            <div class="stat-item">
+              <span class="stat-label">⚡ LEVEL</span>
+              <span id="level-val" class="stat-value cyan">1</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">⏱️ TIMER</span>
+              <span id="timer-val" class="stat-value">00:00</span>
+            </div>
           </div>
-          <div class="stat-item">
-            <span class="stat-label">LINES</span>
-            <span id="lines-val" class="stat-value">0</span>
+          <div class="stat-row">
+            <div class="stat-item">
+              <span class="stat-label">❤️ LIVES</span>
+              <span id="lives-val" class="stat-value lives-indicator">❤️❤️❤️</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">📦 LINES</span>
+              <span id="lines-val" class="stat-value">0</span>
+            </div>
+          </div>
+          <div class="stat-item progress-item">
+            <div class="progress-header">
+              <span class="stat-label">📊 PROGRESS</span>
+              <span id="progress-text" class="progress-pct">0%</span>
+            </div>
+            <div class="progress-bar-track">
+              <div id="progress-fill" class="progress-bar-fill"></div>
+            </div>
           </div>
         </div>
 
