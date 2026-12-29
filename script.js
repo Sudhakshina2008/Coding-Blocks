@@ -505,6 +505,16 @@ class RobotCharacter {
     this.direction = 'down'; // 'up' | 'down' | 'left' | 'right'
     this.animTime = 0;
     this.moveSpeed = 12; // interpolation speed between cells
+    this.collisionTimer = 0;
+    this.execPulseTimer = 0;
+  }
+
+  triggerCollision() {
+    this.collisionTimer = 0.4;
+  }
+
+  triggerExecutePulse() {
+    this.execPulseTimer = 0.25;
   }
 
   setGridPosition(gx, gy) {
@@ -550,17 +560,23 @@ class RobotCharacter {
 
   update(dt) {
     this.animTime += dt;
+    if (this.collisionTimer > 0) this.collisionTimer = Math.max(0, this.collisionTimer - dt);
+    if (this.execPulseTimer > 0) this.execPulseTimer = Math.max(0, this.execPulseTimer - dt);
+
     const t = Math.min(1, dt * this.moveSpeed);
     this.visualX += (this.gridX - this.visualX) * t;
     this.visualY += (this.gridY - this.visualY) * t;
   }
 
   draw(ctx, tileSize) {
-    const bob = Math.sin(this.animTime * 5) * 1.5;
-    const cx = (this.visualX + 0.5) * tileSize;
+    const isMoving = Math.hypot(this.gridX - this.visualX, this.gridY - this.visualY) > 0.04;
+    const bob = isMoving ? Math.abs(Math.sin(this.animTime * 16)) * -3 : Math.sin(this.animTime * 5) * 1.5;
+    const shakeX = this.collisionTimer > 0 ? Math.sin(this.animTime * 55) * 3.5 : 0;
+    const cx = (this.visualX + 0.5) * tileSize + shakeX;
     const cy = (this.visualY + 0.5) * tileSize + bob;
     const bodySize = tileSize * 0.72;
     const half = bodySize / 2;
+    const eyeColor = this.collisionTimer > 0 ? '#f43f5e' : this.execPulseTimer > 0 ? '#10b981' : '#38bdf8';
 
     ctx.save();
 
@@ -578,11 +594,11 @@ class RobotCharacter {
     ctx.lineTo(cx, cy - half - 5);
     ctx.stroke();
 
-    ctx.fillStyle = '#38bdf8';
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 8;
+    ctx.fillStyle = eyeColor;
+    ctx.shadowColor = eyeColor;
+    ctx.shadowBlur = this.execPulseTimer > 0 ? 14 : 8;
     ctx.beginPath();
-    ctx.arc(cx, cy - half - 6, 2.8, 0, Math.PI * 2);
+    ctx.arc(cx, cy - half - 6, this.execPulseTimer > 0 ? 3.5 : 2.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
 
@@ -607,9 +623,9 @@ class RobotCharacter {
     ctx.fill();
 
     // Glowing eyes
-    ctx.fillStyle = '#38bdf8';
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 7;
+    ctx.fillStyle = eyeColor;
+    ctx.shadowColor = eyeColor;
+    ctx.shadowBlur = this.execPulseTimer > 0 ? 11 : 7;
     const eyeY = cy - 2 + dirOffsetY;
     const eyeSpread = visorW * 0.24;
     ctx.beginPath();
@@ -1099,6 +1115,7 @@ class Game {
 
   handleFailedAttempt(reason = 'Failed attempt!') {
     if (this.state !== 'playing') return;
+    if (this.robot) this.robot.triggerCollision();
     this.lives = Math.max(0, this.lives - 1);
     this.sound.gameOver();
     this.particles.addPopup(
@@ -1278,6 +1295,7 @@ class ProgramWorkspace {
 
   async runInstruction(cmd) {
     if (!this.robot) return;
+    this.robot.triggerExecutePulse();
     const map = this.game ? this.game.levelMap : null;
     if (cmd === 'forward') {
       const moved = this.robot.moveForward(COLS, ROWS, map);
