@@ -204,6 +204,8 @@ class SoundManager {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.bgmTimer = null;
+    this.bgmStep = 0;
   }
 
   ensureContext() {
@@ -234,9 +236,40 @@ class SoundManager {
     osc.stop(this.ctx.currentTime + duration);
   }
 
+  startMusic() {
+    if (this.muted || this.bgmTimer) return;
+    this.ensureContext();
+    const notes = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63];
+    this.bgmTimer = setInterval(() => {
+      if (this.muted) return;
+      const freq = notes[this.bgmStep % notes.length];
+      this.playTone(freq, 0.22, 'sine', 0.025);
+      this.bgmStep++;
+    }, 320);
+  }
+
+  stopMusic() {
+    if (this.bgmTimer) {
+      clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+
   move() { this.playTone(260, 0.05, 'triangle', 0.05); }
   rotate() { this.playTone(420, 0.07, 'sine', 0.07); }
   drop() { this.playTone(150, 0.1, 'square', 0.06); }
+  placeBlock() { this.playTone(520, 0.08, 'triangle', 0.08); }
+  robotMove() { this.playTone(340, 0.06, 'sine', 0.06); }
+  collision() { this.playTone(140, 0.22, 'sawtooth', 0.09); }
+  switchActivated() {
+    this.playTone(587.33, 0.1, 'triangle', 0.09);
+    setTimeout(() => this.playTone(880, 0.14, 'triangle', 0.09), 70);
+  }
+  victory() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      setTimeout(() => this.playTone(f, 0.18, 'triangle', 0.1), idx * 90);
+    });
+  }
   compile(lines) {
     const base = 440;
     for (let i = 0; i < lines; i++) {
@@ -934,6 +967,8 @@ class Game {
     this.spawnNext();
 
     this.state = 'playing';
+    this.sound.stopMusic();
+    this.sound.startMusic();
     this.ui.overlay.classList.add('hidden');
     this.ui.overlayStats.classList.add('hidden');
     this.updateHUD();
@@ -1066,12 +1101,14 @@ class Game {
   togglePause() {
     if (this.state === 'playing') {
       this.state = 'paused';
+      this.sound.stopMusic();
       this.ui.overlayTitle.textContent = 'PAUSED';
       this.ui.overlayMsg.textContent = 'Take a breather. Press Resume or P to continue.';
       this.ui.btnStart.textContent = '▶ Resume';
       this.ui.overlay.classList.remove('hidden');
     } else if (this.state === 'paused') {
       this.state = 'playing';
+      this.sound.startMusic();
       this.ui.overlay.classList.add('hidden');
       this.lastTime = performance.now();
       requestAnimationFrame(t => this.loop(t));
@@ -1080,6 +1117,7 @@ class Game {
 
   triggerGameOver() {
     this.state = 'gameover';
+    this.sound.stopMusic();
     this.sound.gameOver();
     if (this.score > this.highScore) {
       this.highScore = this.score;
@@ -1118,7 +1156,7 @@ class Game {
     if (this.state !== 'playing') return;
     if (this.robot) this.robot.triggerCollision();
     this.lives = Math.max(0, this.lives - 1);
-    this.sound.gameOver();
+    this.sound.collision();
     this.particles.addPopup(
       reason,
       (COLS * BLOCK_SIZE) / 2,
@@ -1132,7 +1170,8 @@ class Game {
   }
 
   triggerLevelComplete() {
-    this.sound.compile(4);
+    this.sound.stopMusic();
+    this.sound.victory();
     this.particles.emitRowBurst(this.robot.gridY * BLOCK_SIZE, '#10b981');
     this.particles.emitRowBurst((this.robot.gridY - 1) * BLOCK_SIZE, '#38bdf8');
 
@@ -1230,6 +1269,7 @@ class Game {
         this.ui.btnStart.textContent = '▶ Start Level 2';
       } else if (this.state === 'level2_intro') {
         this.state = 'playing';
+        this.sound.startMusic();
         this.ui.overlay.classList.add('hidden');
         this.lastTime = performance.now();
         requestAnimationFrame(t => this.loop(t));
@@ -1243,6 +1283,11 @@ class Game {
     this.ui.btnMute.addEventListener('click', () => {
       this.sound.muted = !this.sound.muted;
       this.ui.btnMute.textContent = this.sound.muted ? '🔇 Sound: OFF' : '🔊 Sound: ON';
+      if (this.sound.muted) {
+        this.sound.stopMusic();
+      } else if (this.state === 'playing') {
+        this.sound.startMusic();
+      }
     });
 
     document.addEventListener('keydown', e => {
@@ -1311,6 +1356,7 @@ class ProgramWorkspace {
   async runInstruction(cmd) {
     if (!this.robot) return;
     this.robot.triggerExecutePulse();
+    if (this.game) this.game.sound.robotMove();
     const map = this.game ? this.game.levelMap : null;
     if (cmd === 'forward') {
       const moved = this.robot.moveForward(COLS, ROWS, map);
@@ -1324,6 +1370,7 @@ class ProgramWorkspace {
           }
         }
         map[this.robot.gridY][this.robot.gridX] = 'techPath';
+        this.game.sound.switchActivated();
         this.game.particles.addPopup('GATE OPENED!', (COLS * BLOCK_SIZE) / 2, this.robot.gridY * BLOCK_SIZE, '#c4b5fd');
       }
       if (map && map[this.robot.gridY][this.robot.gridX] === 'destination' && this.game) {
@@ -1420,6 +1467,7 @@ class ProgramWorkspace {
 
       if (payload.type === 'palette') {
         this.blocks.push(payload.cmd);
+        if (this.game) this.game.sound.placeBlock();
         this.render();
       } else if (payload.type === 'workspace' && typeof payload.index === 'number') {
         const [moved] = this.blocks.splice(payload.index, 1);
