@@ -1,0 +1,699 @@
+/**
+ * Coding Blocks — Modular 2D Arcade Puzzle Game
+ * Organized into clean, self-contained modules for audio, particles,
+ * board state, rendering, and game loop management.
+ */
+
+const COLS = 10;
+const ROWS = 20;
+const BLOCK_SIZE = 32;
+const STORAGE_KEY = 'coding_blocks_high_score';
+
+const BLOCK_TYPES = [
+  {
+    name: 'var',
+    label: 'var',
+    color: '#38bdf8',
+    glow: 'rgba(56, 189, 248, 0.45)',
+    shape: [
+      [0, 0, 0, 0],
+      [1, 1, 1, 1],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0]
+    ]
+  },
+  {
+    name: 'obj',
+    label: '{}',
+    color: '#f59e0b',
+    glow: 'rgba(245, 158, 11, 0.45)',
+    shape: [
+      [1, 1],
+      [1, 1]
+    ]
+  },
+  {
+    name: 'if',
+    label: 'if',
+    color: '#a855f7',
+    glow: 'rgba(168, 85, 247, 0.45)',
+    shape: [
+      [0, 1, 0],
+      [1, 1, 1],
+      [0, 0, 0]
+    ]
+  },
+  {
+    name: 'for',
+    label: 'for',
+    color: '#10b981',
+    glow: 'rgba(16, 185, 129, 0.45)',
+    shape: [
+      [0, 1, 1],
+      [1, 1, 0],
+      [0, 0, 0]
+    ]
+  },
+  {
+    name: 'err',
+    label: '!',
+    color: '#f43f5e',
+    glow: 'rgba(244, 63, 94, 0.45)',
+    shape: [
+      [1, 1, 0],
+      [0, 1, 1],
+      [0, 0, 0]
+    ]
+  },
+  {
+    name: 'fn',
+    label: 'fn',
+    color: '#6366f1',
+    glow: 'rgba(99, 102, 241, 0.45)',
+    shape: [
+      [1, 0, 0],
+      [1, 1, 1],
+      [0, 0, 0]
+    ]
+  },
+  {
+    name: 'ret',
+    label: 'ret',
+    color: '#ec4899',
+    glow: 'rgba(236, 72, 153, 0.45)',
+    shape: [
+      [0, 0, 1],
+      [1, 1, 1],
+      [0, 0, 0]
+    ]
+  }
+];
+
+/**
+ * Procedural Web Audio API sound effects (zero external dependencies).
+ */
+class SoundManager {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+
+  ensureContext() {
+    if (!this.ctx && !this.muted) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  playTone(freq, duration, type = 'sine', volume = 0.08) {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  }
+
+  move() { this.playTone(260, 0.05, 'triangle', 0.05); }
+  rotate() { this.playTone(420, 0.07, 'sine', 0.07); }
+  drop() { this.playTone(150, 0.1, 'square', 0.06); }
+  compile(lines) {
+    const base = 440;
+    for (let i = 0; i < lines; i++) {
+      setTimeout(() => this.playTone(base + i * 110, 0.14, 'triangle', 0.1), i * 55);
+    }
+  }
+  gameOver() {
+    [300, 240, 180].forEach((f, idx) => {
+      setTimeout(() => this.playTone(f, 0.18, 'sawtooth', 0.07), idx * 120);
+    });
+  }
+}
+
+/**
+ * Lightweight 2D particle & floating-text system for visual feedback.
+ */
+class ParticleSystem {
+  constructor() {
+    this.particles = [];
+    this.popups = [];
+  }
+
+  emitRowBurst(rowY, color) {
+    for (let i = 0; i < 24; i++) {
+      this.particles.push({
+        x: Math.random() * COLS * BLOCK_SIZE,
+        y: rowY + BLOCK_SIZE / 2,
+        vx: (Math.random() - 0.5) * 220,
+        vy: (Math.random() - 0.7) * 180,
+        size: 3 + Math.random() * 4,
+        alpha: 1,
+        color
+      });
+    }
+  }
+
+  addPopup(text, x, y, color = '#38bdf8') {
+    this.popups.push({ text, x, y, alpha: 1, vy: -42, color });
+  }
+
+  update(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 320 * dt;
+      p.alpha -= dt * 1.8;
+      if (p.alpha <= 0) this.particles.splice(i, 1);
+    }
+
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const pop = this.popups[i];
+      pop.y += pop.vy * dt;
+      pop.alpha -= dt * 1.1;
+      if (pop.alpha <= 0) this.popups.splice(i, 1);
+    }
+  }
+
+  draw(ctx) {
+    for (const p of this.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+      ctx.restore();
+    }
+
+    for (const pop of this.popups) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pop.alpha);
+      ctx.font = 'bold 14px "Cascadia Code", monospace';
+      ctx.fillStyle = pop.color;
+      ctx.textAlign = 'center';
+      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.restore();
+    }
+  }
+}
+
+/**
+ * 2D Grid Board managing locked blocks, collisions, and line clearing.
+ */
+class Board {
+  constructor() {
+    this.grid = this.createEmptyGrid();
+  }
+
+  createEmptyGrid() {
+    return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  }
+
+  reset() {
+    this.grid = this.createEmptyGrid();
+  }
+
+  isValid(piece, offsetX = 0, offsetY = 0, shape = piece.shape) {
+    for (let r = 0; r < shape.length; r++) {
+      for (let c = 0; c < shape[r].length; c++) {
+        if (!shape[r][c]) continue;
+        const x = piece.x + c + offsetX;
+        const y = piece.y + r + offsetY;
+        if (x < 0 || x >= COLS || y >= ROWS) return false;
+        if (y >= 0 && this.grid[y][x]) return false;
+      }
+    }
+    return true;
+  }
+
+  lockPiece(piece) {
+    for (let r = 0; r < piece.shape.length; r++) {
+      for (let c = 0; c < piece.shape[r].length; c++) {
+        if (!piece.shape[r][c]) continue;
+        const x = piece.x + c;
+        const y = piece.y + r;
+        if (y >= 0 && y < ROWS && x >= 0 && x < COLS) {
+          this.grid[y][x] = { color: piece.color, label: piece.label };
+        }
+      }
+    }
+  }
+
+  clearFullLines(particles) {
+    let cleared = 0;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (this.grid[r].every(cell => cell !== null)) {
+        const sampleColor = this.grid[r][0].color;
+        particles.emitRowBurst(r * BLOCK_SIZE, sampleColor);
+        this.grid.splice(r, 1);
+        this.grid.unshift(Array(COLS).fill(null));
+        cleared++;
+        r++;
+      }
+    }
+    return cleared;
+  }
+}
+
+/**
+ * Canvas Renderer for the main board, ghost piece, and preview canvases.
+ */
+class Renderer {
+  constructor(mainCanvas, nextCanvas, holdCanvas) {
+    this.ctx = mainCanvas.getContext('2d');
+    this.nextCtx = nextCanvas.getContext('2d');
+    this.holdCtx = holdCanvas.getContext('2d');
+  }
+
+  drawBlock(ctx, x, y, size, color, label, alpha = 1) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const pad = 2;
+    const bx = x * size + pad;
+    const by = y * size + pad;
+    const bw = size - pad * 2;
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bw, 5);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.fillRect(bx + 3, by + 3, bw - 6, 4);
+
+    if (label && size >= 24) {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, bx + bw / 2, by + bw / 2 + 1);
+    }
+    ctx.restore();
+  }
+
+  drawGrid() {
+    this.ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+    this.ctx.lineWidth = 1;
+    for (let c = 1; c < COLS; c++) {
+      this.ctx.beginPath();
+      this.ctx.moveTo(c * BLOCK_SIZE, 0);
+      this.ctx.lineTo(c * BLOCK_SIZE, ROWS * BLOCK_SIZE);
+      this.ctx.stroke();
+    }
+    for (let r = 1; r < ROWS; r++) {
+      this.ctx.beginPath();
+      this.ctx.moveTo(0, r * BLOCK_SIZE);
+      this.ctx.lineTo(COLS * BLOCK_SIZE, r * BLOCK_SIZE);
+      this.ctx.stroke();
+    }
+  }
+
+  renderMain(board, activePiece, ghostY, particles) {
+    this.ctx.clearRect(0, 0, COLS * BLOCK_SIZE, ROWS * BLOCK_SIZE);
+    this.drawGrid();
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = board.grid[r][c];
+        if (cell) {
+          this.drawBlock(this.ctx, c, r, BLOCK_SIZE, cell.color, cell.label);
+        }
+      }
+    }
+
+    if (activePiece) {
+      // Ghost piece
+      for (let r = 0; r < activePiece.shape.length; r++) {
+        for (let c = 0; c < activePiece.shape[r].length; c++) {
+          if (activePiece.shape[r][c]) {
+            this.drawBlock(
+              this.ctx,
+              activePiece.x + c,
+              ghostY + r,
+              BLOCK_SIZE,
+              activePiece.color,
+              '',
+              0.22
+            );
+          }
+        }
+      }
+
+      // Active piece
+      for (let r = 0; r < activePiece.shape.length; r++) {
+        for (let c = 0; c < activePiece.shape[r].length; c++) {
+          if (activePiece.shape[r][c]) {
+            this.drawBlock(
+              this.ctx,
+              activePiece.x + c,
+              activePiece.y + r,
+              BLOCK_SIZE,
+              activePiece.color,
+              activePiece.label
+            );
+          }
+        }
+      }
+    }
+
+    particles.draw(this.ctx);
+  }
+
+  renderPreview(ctx, piece) {
+    const size = 24;
+    ctx.clearRect(0, 0, 120, 120);
+    if (!piece) return;
+
+    const cols = piece.shape[0].length;
+    const rows = piece.shape.length;
+    const offsetX = (120 - cols * size) / 2 / size;
+    const offsetY = (120 - rows * size) / 2 / size;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (piece.shape[r][c]) {
+          this.drawBlock(ctx, offsetX + c, offsetY + r, size, piece.color, piece.label);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Main Game Controller
+ */
+class Game {
+  constructor() {
+    this.board = new Board();
+    this.sound = new SoundManager();
+    this.particles = new ParticleSystem();
+    this.renderer = new Renderer(
+      document.getElementById('game-canvas'),
+      document.getElementById('next-canvas'),
+      document.getElementById('hold-canvas')
+    );
+
+    this.ui = {
+      overlay: document.getElementById('overlay'),
+      overlayTitle: document.getElementById('overlay-title'),
+      overlayMsg: document.getElementById('overlay-message'),
+      overlayStats: document.getElementById('overlay-stats'),
+      finalScore: document.getElementById('final-score'),
+      finalLines: document.getElementById('final-lines'),
+      finalBest: document.getElementById('final-best'),
+      score: document.getElementById('score-val'),
+      best: document.getElementById('best-val'),
+      level: document.getElementById('level-val'),
+      lines: document.getElementById('lines-val'),
+      btnStart: document.getElementById('btn-start'),
+      btnPause: document.getElementById('btn-pause'),
+      btnMute: document.getElementById('btn-mute')
+    };
+
+    this.highScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+    this.ui.best.textContent = this.highScore;
+
+    this.state = 'idle'; // idle | playing | paused | gameover
+    this.activePiece = null;
+    this.nextPiece = null;
+    this.holdPiece = null;
+    this.canHold = true;
+
+    this.score = 0;
+    this.lines = 0;
+    this.level = 1;
+    this.dropTimer = 0;
+    this.lastTime = 0;
+
+    this.bindEvents();
+    this.renderer.renderMain(this.board, null, 0, this.particles);
+  }
+
+  createPiece() {
+    const template = BLOCK_TYPES[Math.floor(Math.random() * BLOCK_TYPES.length)];
+    const shape = template.shape.map(row => [...row]);
+    return {
+      ...template,
+      shape,
+      x: Math.floor((COLS - shape[0].length) / 2),
+      y: 0
+    };
+  }
+
+  start() {
+    this.board.reset();
+    this.particles = new ParticleSystem();
+    this.score = 0;
+    this.lines = 0;
+    this.level = 1;
+    this.holdPiece = null;
+    this.canHold = true;
+    this.nextPiece = this.createPiece();
+    this.spawnNext();
+
+    this.state = 'playing';
+    this.ui.overlay.classList.add('hidden');
+    this.ui.overlayStats.classList.add('hidden');
+    this.updateHUD();
+    this.lastTime = performance.now();
+    requestAnimationFrame(t => this.loop(t));
+  }
+
+  spawnNext() {
+    this.activePiece = this.nextPiece;
+    this.nextPiece = this.createPiece();
+    this.canHold = true;
+    this.renderer.renderPreview(this.renderer.nextCtx, this.nextPiece);
+    this.renderer.renderPreview(this.renderer.holdCtx, this.holdPiece);
+
+    if (!this.board.isValid(this.activePiece)) {
+      this.triggerGameOver();
+    }
+  }
+
+  getDropInterval() {
+    return Math.max(0.1, 0.8 - (this.level - 1) * 0.07);
+  }
+
+  move(dx) {
+    if (this.state !== 'playing') return;
+    if (this.board.isValid(this.activePiece, dx, 0)) {
+      this.activePiece.x += dx;
+      this.sound.move();
+    }
+  }
+
+  rotate() {
+    if (this.state !== 'playing') return;
+    const oldShape = this.activePiece.shape;
+    const N = oldShape.length;
+    const rotated = Array.from({ length: N }, (_, r) =>
+      Array.from({ length: N }, (__, c) => oldShape[N - 1 - c][r])
+    );
+
+    const kicks = [0, -1, 1, -2, 2];
+    for (const kick of kicks) {
+      if (this.board.isValid(this.activePiece, kick, 0, rotated)) {
+        this.activePiece.shape = rotated;
+        this.activePiece.x += kick;
+        this.sound.rotate();
+        return;
+      }
+    }
+  }
+
+  softDrop() {
+    if (this.state !== 'playing') return;
+    if (this.board.isValid(this.activePiece, 0, 1)) {
+      this.activePiece.y++;
+      this.dropTimer = 0;
+    } else {
+      this.lockAndAdvance();
+    }
+  }
+
+  hardDrop() {
+    if (this.state !== 'playing') return;
+    let dropped = 0;
+    while (this.board.isValid(this.activePiece, 0, 1)) {
+      this.activePiece.y++;
+      dropped++;
+    }
+    this.score += dropped * 2;
+    this.sound.drop();
+    this.lockAndAdvance();
+  }
+
+  hold() {
+    if (this.state !== 'playing' || !this.canHold) return;
+    const current = {
+      name: this.activePiece.name,
+      label: this.activePiece.label,
+      color: this.activePiece.color,
+      glow: this.activePiece.glow,
+      shape: BLOCK_TYPES.find(b => b.name === this.activePiece.name).shape.map(r => [...r])
+    };
+
+    if (!this.holdPiece) {
+      this.holdPiece = current;
+      this.spawnNext();
+    } else {
+      const temp = this.holdPiece;
+      this.holdPiece = current;
+      this.activePiece = {
+        ...temp,
+        x: Math.floor((COLS - temp.shape[0].length) / 2),
+        y: 0
+      };
+    }
+
+    this.canHold = false;
+    this.renderer.renderPreview(this.renderer.holdCtx, this.holdPiece);
+    this.sound.rotate();
+  }
+
+  lockAndAdvance() {
+    this.board.lockPiece(this.activePiece);
+    const cleared = this.board.clearFullLines(this.particles);
+    if (cleared > 0) {
+      const points = [0, 100, 300, 500, 800][cleared] * this.level;
+      this.score += points;
+      this.lines += cleared;
+      this.level = Math.floor(this.lines / 10) + 1;
+      this.sound.compile(cleared);
+      this.particles.addPopup(
+        `+${points} COMPILE!`,
+        (COLS * BLOCK_SIZE) / 2,
+        Math.max(40, this.activePiece.y * BLOCK_SIZE),
+        '#10b981'
+      );
+    }
+
+    this.updateHUD();
+    this.spawnNext();
+  }
+
+  getGhostY() {
+    let y = this.activePiece.y;
+    while (this.board.isValid(this.activePiece, 0, y - this.activePiece.y + 1)) {
+      y++;
+    }
+    return y;
+  }
+
+  togglePause() {
+    if (this.state === 'playing') {
+      this.state = 'paused';
+      this.ui.overlayTitle.textContent = 'PAUSED';
+      this.ui.overlayMsg.textContent = 'Take a breather. Press Resume or P to continue.';
+      this.ui.btnStart.textContent = '▶ Resume';
+      this.ui.overlay.classList.remove('hidden');
+    } else if (this.state === 'paused') {
+      this.state = 'playing';
+      this.ui.overlay.classList.add('hidden');
+      this.lastTime = performance.now();
+      requestAnimationFrame(t => this.loop(t));
+    }
+  }
+
+  triggerGameOver() {
+    this.state = 'gameover';
+    this.sound.gameOver();
+    if (this.score > this.highScore) {
+      this.highScore = this.score;
+      localStorage.setItem(STORAGE_KEY, String(this.highScore));
+    }
+    this.updateHUD();
+
+    this.ui.overlayTitle.textContent = 'BUILD FAILED';
+    this.ui.overlayMsg.textContent = 'Stack overflow! Ready to recompile?';
+    this.ui.finalScore.textContent = this.score;
+    this.ui.finalLines.textContent = this.lines;
+    this.ui.finalBest.textContent = this.highScore;
+    this.ui.overlayStats.classList.remove('hidden');
+    this.ui.btnStart.textContent = '↻ Play Again';
+    this.ui.overlay.classList.remove('hidden');
+  }
+
+  updateHUD() {
+    this.ui.score.textContent = this.score;
+    this.ui.best.textContent = Math.max(this.highScore, this.score);
+    this.ui.level.textContent = this.level;
+    this.ui.lines.textContent = this.lines;
+  }
+
+  loop(now) {
+    if (this.state !== 'playing') return;
+    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+
+    this.dropTimer += dt;
+    if (this.dropTimer >= this.getDropInterval()) {
+      this.dropTimer = 0;
+      this.softDrop();
+    }
+
+    this.particles.update(dt);
+    const ghostY = this.activePiece ? this.getGhostY() : 0;
+    this.renderer.renderMain(this.board, this.activePiece, ghostY, this.particles);
+
+    requestAnimationFrame(t => this.loop(t));
+  }
+
+  bindEvents() {
+    this.ui.btnStart.addEventListener('click', () => {
+      if (this.state === 'paused') {
+        this.togglePause();
+      } else {
+        this.start();
+      }
+    });
+
+    this.ui.btnPause.addEventListener('click', () => this.togglePause());
+
+    this.ui.btnMute.addEventListener('click', () => {
+      this.sound.muted = !this.sound.muted;
+      this.ui.btnMute.textContent = this.sound.muted ? '🔇 Sound: OFF' : '🔊 Sound: ON';
+    });
+
+    document.addEventListener('keydown', e => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', ' '].includes(e.key)) {
+        if (this.state === 'playing') e.preventDefault();
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.move(-1);
+      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.move(1);
+      else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') this.rotate();
+      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') this.softDrop();
+      else if (e.key === ' ') this.hardDrop();
+      else if (e.key === 'c' || e.key === 'C' || e.key === 'Shift') this.hold();
+      else if (e.key === 'p' || e.key === 'P') this.togglePause();
+      else if (e.key === 'm' || e.key === 'M') this.ui.btnMute.click();
+    });
+
+    document.querySelectorAll('.touch-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.action;
+        if (action === 'left') this.move(-1);
+        else if (action === 'right') this.move(1);
+        else if (action === 'rotate') this.rotate();
+        else if (action === 'down') this.softDrop();
+        else if (action === 'drop') this.hardDrop();
+      });
+    });
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  new Game();
+});
