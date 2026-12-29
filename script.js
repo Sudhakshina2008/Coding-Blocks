@@ -960,8 +960,8 @@ class Game {
     if (levelNum === 2) {
       this.levelMap = createLevel2Map();
       this.hazards = [
-        new MovingHazard(3, 15, 3, 17, 1.2),
-        new MovingHazard(7, 12, 7, 14, 1.4)
+        new MovingHazard(3, 15, 3, 17, 0.65),
+        new MovingHazard(7, 12, 7, 14, 0.75)
       ];
       this.robot.gridX = 1;
       this.robot.gridY = 17;
@@ -1406,6 +1406,7 @@ class ProgramWorkspace {
     this.robot = robot;
     this.game = game;
     this.container = document.getElementById('program-workspace');
+    this.hintBtn = document.getElementById('btn-hint-workspace');
     this.runBtn = document.getElementById('btn-run-workspace');
     this.clearBtn = document.getElementById('btn-clear-workspace');
     this.blocks = [];
@@ -1471,12 +1472,12 @@ class ProgramWorkspace {
         if (prevCmd && prevCmd !== 'repeat') {
           for (let r = 0; r < 2; r++) {
             await this.runInstruction(prevCmd);
-            await this.delay(350);
+            await this.delay(450);
           }
         }
       } else {
         await this.runInstruction(cmd);
-        await this.delay(350);
+        await this.delay(450);
       }
     }
 
@@ -1548,6 +1549,18 @@ class ProgramWorkspace {
         this.render();
       }
     });
+
+    if (this.hintBtn) {
+      this.hintBtn.addEventListener('click', () => {
+        const lvl = this.game ? this.game.level : 1;
+        this.blocks = lvl === 2
+          ? ['forward', 'left', 'forward', 'repeat']
+          : ['forward', 'repeat', 'forward', 'left', 'forward', 'repeat', 'forward', 'right', 'forward', 'forward'];
+        this.selectedIndex = -1;
+        if (this.game) this.game.sound.placeBlock();
+        this.render();
+      });
+    }
 
     if (this.runBtn) {
       this.runBtn.addEventListener('click', () => {
