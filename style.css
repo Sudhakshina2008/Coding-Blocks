@@ -307,6 +307,26 @@ body {
   margin-bottom: 0;
 }
 
+.workspace-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-run {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-run:hover {
+  background: rgba(16, 185, 129, 0.35);
+}
+
 .btn-clear {
   background: rgba(244, 63, 94, 0.16);
   color: #fda4af;

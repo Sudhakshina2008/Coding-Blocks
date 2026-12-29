@@ -13,10 +13,10 @@ const STORAGE_KEY = 'coding_blocks_high_score';
  * Configurable per-level settings for independent timer, lives, and scoring.
  */
 const LEVEL_CONFIGS = [
-  { level: 1, timeLimit: 120, lives: 3, pointsPerSuccess: 150 },
-  { level: 2, timeLimit: 180, lives: 3, pointsPerSuccess: 250 },
-  { level: 3, timeLimit: 90, lives: 2, pointsPerSuccess: 400 },
-  { level: 4, timeLimit: 75, lives: 2, pointsPerSuccess: 600 }
+  { level: 1, timeLimit: 180, lives: 5, pointsPerSuccess: 150 },
+  { level: 2, timeLimit: 240, lives: 5, pointsPerSuccess: 250 },
+  { level: 3, timeLimit: 180, lives: 4, pointsPerSuccess: 400 },
+  { level: 4, timeLimit: 150, lives: 4, pointsPerSuccess: 600 }
 ];
 
 /**
@@ -1406,6 +1406,7 @@ class ProgramWorkspace {
     this.robot = robot;
     this.game = game;
     this.container = document.getElementById('program-workspace');
+    this.runBtn = document.getElementById('btn-run-workspace');
     this.clearBtn = document.getElementById('btn-clear-workspace');
     this.blocks = [];
     this.selectedIndex = -1;
@@ -1490,12 +1491,13 @@ class ProgramWorkspace {
 
   bindEvents() {
     document.querySelectorAll('.code-block[draggable="true"]').forEach(btn => {
-      btn.title = `Drag or double-click to add ${btn.dataset.cmd} block`;
-      btn.addEventListener('dblclick', () => {
+      btn.title = `Click or drag to add ${btn.dataset.cmd} block`;
+      btn.addEventListener('click', () => {
         const cmd = btn.dataset.cmd;
         if (ProgramWorkspace.VALID_COMMANDS[cmd]) {
           this.blocks.push(cmd);
           this.selectedIndex = this.blocks.length - 1;
+          if (this.game) this.game.sound.placeBlock();
           this.render();
         }
       });
@@ -1546,6 +1548,12 @@ class ProgramWorkspace {
         this.render();
       }
     });
+
+    if (this.runBtn) {
+      this.runBtn.addEventListener('click', () => {
+        this.execute();
+      });
+    }
 
     this.clearBtn.addEventListener('click', () => {
       this.blocks = [];
