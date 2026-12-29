@@ -303,20 +303,47 @@ class Renderer {
   }
 
   drawGrid() {
-    this.ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+    const w = COLS * BLOCK_SIZE;
+    const h = ROWS * BLOCK_SIZE;
+
+    // Smooth multi-stop arena background
+    const bgGrad = this.ctx.createLinearGradient(0, 0, 0, h);
+    bgGrad.addColorStop(0, '#0b1224');
+    bgGrad.addColorStop(0.55, '#111936');
+    bgGrad.addColorStop(1, '#191336');
+    this.ctx.fillStyle = bgGrad;
+    this.ctx.fillRect(0, 0, w, h);
+
+    // Subtle colorful checkerboard cells
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if ((r + c) % 2 === 0) {
+          this.ctx.fillStyle = 'rgba(56, 189, 248, 0.035)';
+          this.ctx.fillRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+        }
+      }
+    }
+
+    // Crisp grid lines
+    this.ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
     this.ctx.lineWidth = 1;
     for (let c = 1; c < COLS; c++) {
       this.ctx.beginPath();
       this.ctx.moveTo(c * BLOCK_SIZE, 0);
-      this.ctx.lineTo(c * BLOCK_SIZE, ROWS * BLOCK_SIZE);
+      this.ctx.lineTo(c * BLOCK_SIZE, h);
       this.ctx.stroke();
     }
     for (let r = 1; r < ROWS; r++) {
       this.ctx.beginPath();
       this.ctx.moveTo(0, r * BLOCK_SIZE);
-      this.ctx.lineTo(COLS * BLOCK_SIZE, r * BLOCK_SIZE);
+      this.ctx.lineTo(w, r * BLOCK_SIZE);
       this.ctx.stroke();
     }
+
+    // Clear inner arena boundary
+    this.ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    this.ctx.lineWidth = 2;
+    this.ctx.strokeRect(1, 1, w - 2, h - 2);
   }
 
   renderMain(board, activePiece, ghostY, particles) {

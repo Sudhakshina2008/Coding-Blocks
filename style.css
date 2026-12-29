@@ -19,21 +19,23 @@
 
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  background: radial-gradient(circle at top, #172554 0%, var(--bg-main) 65%);
+  background: linear-gradient(135deg, #090d16 0%, #111b33 50%, #1a1033 100%);
   color: var(--text-primary);
-  min-height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 16px;
+  padding: clamp(8px, 1.5vh, 16px);
 }
 
 .app-shell {
   width: 100%;
-  max-width: 920px;
+  max-width: 960px;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: clamp(8px, 1.5vh, 14px);
 }
 
 .top-bar {
@@ -106,11 +108,13 @@ body {
 }
 
 .game-layout {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 190px 320px 190px;
+  grid-template-columns: 190px minmax(200px, auto) 190px;
   justify-content: center;
-  gap: 20px;
-  align-items: start;
+  align-items: center;
+  gap: clamp(12px, 2vw, 24px);
 }
 
 .side-panel {
@@ -204,13 +208,19 @@ kbd {
 
 .canvas-stage {
   position: relative;
-  width: 320px;
-  height: 640px;
-  border-radius: 14px;
+  height: 100%;
+  max-height: 680px;
+  aspect-ratio: 1 / 2;
+  width: auto;
+  max-width: 100%;
+  border-radius: 16px;
   overflow: hidden;
-  border: 2px solid var(--border-subtle);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-  background: #0f172a;
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  box-shadow:
+    0 0 0 1px rgba(168, 85, 247, 0.25),
+    0 20px 50px rgba(0, 0, 0, 0.65),
+    inset 0 0 24px rgba(56, 189, 248, 0.08);
+  background: linear-gradient(180deg, #0b1224 0%, #111936 55%, #161332 100%);
 }
 
 #game-canvas {
@@ -316,14 +326,35 @@ kbd {
 @media (max-width: 780px) {
   .game-layout {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
     justify-items: center;
+    gap: 10px;
   }
 
   .left-panel {
     display: none;
   }
 
+  .right-panel {
+    width: 100%;
+    max-width: 340px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .right-panel .panel-card {
+    padding: 8px 12px;
+  }
+
+  .stats-card {
+    flex-direction: row;
+    gap: 14px;
+  }
+
   .touch-controls {
     display: grid;
+    width: 100%;
   }
 }
