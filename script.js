@@ -19,6 +19,31 @@ const LEVEL_CONFIGS = [
   { level: 4, timeLimit: 75, lives: 2, pointsPerSuccess: 600 }
 ];
 
+/**
+ * Level 1: Green Training Environment (10x20)
+ * 'grass' = green training ground, 'path' = walkable route,
+ * 'wall' = static obstacle, 'destination' = goal flag
+ */
+function createLevel1Map() {
+  const map = Array.from({ length: ROWS }, () => Array(COLS).fill('grass'));
+  // Carve a clear training path from (1,16) -> (5,16) -> (5,12) -> (7,12)
+  for (let x = 1; x <= 5; x++) map[16][x] = 'path';
+  for (let y = 12; y <= 16; y++) map[y][5] = 'path';
+  for (let x = 5; x <= 7; x++) map[12][x] = 'path';
+  map[12][7] = 'destination';
+
+  // Static wall obstacles
+  const walls = [
+    [3, 15], [3, 14], [4, 14],
+    [6, 15], [6, 14], [6, 13],
+    [2, 12], [3, 12], [4, 11]
+  ];
+  for (const [wx, wy] of walls) {
+    map[wy][wx] = 'wall';
+  }
+  return map;
+}
+
 const BLOCK_TYPES = [
   {
     name: 'var',
@@ -412,7 +437,7 @@ class RobotCharacter {
     this.direction = order[(order.indexOf(this.direction) + 1) % 4];
   }
 
-  moveForward(cols = COLS, rows = ROWS) {
+  moveForward(cols = COLS, rows = ROWS, levelMap = null) {
     const delta = {
       up: [0, -1],
       down: [0, 1],
@@ -421,8 +446,12 @@ class RobotCharacter {
     }[this.direction];
     const nx = Math.max(0, Math.min(cols - 1, this.gridX + delta[0]));
     const ny = Math.max(0, Math.min(rows - 1, this.gridY + delta[1]));
+    if (levelMap && (levelMap[ny][nx] === 'wall' || levelMap[ny][nx] === 'blocked')) {
+      return false; // Blocked by static wall
+    }
     this.gridX = nx;
     this.gridY = ny;
+    return true;
   }
 
   update(dt) {
@@ -589,9 +618,20 @@ class Renderer {
     this.ctx.strokeRect(1, 1, w - 2, h - 2);
   }
 
-  renderMain(board, activePiece, ghostY, particles, robot = null) {
+  renderMain(board, activePiece, ghostY, particles, robot = null, levelMap = null) {
     this.ctx.clearRect(0, 0, COLS * BLOCK_SIZE, ROWS * BLOCK_SIZE);
     this.drawGrid();
+
+    if (levelMap) {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const tile = levelMap[r][c];
+          if (tile && tile !== 'floor') {
+            TileRenderer.drawTile(this.ctx, tile, c, r, BLOCK_SIZE);
+          }
+        }
+      }
+    }
 
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
@@ -703,7 +743,9 @@ class Game {
     this.ui.best.textContent = this.highScore;
 
     this.state = 'idle'; // idle | playing | paused | gameover
-    this.robot = new RobotCharacter(0, ROWS - 1);
+    this.levelMap = createLevel1Map();
+    this.robot = new RobotCharacter(1, 16);
+    this.robot.direction = 'right';
     this.activePiece = null;
     this.nextPiece = null;
     this.holdPiece = null;
@@ -745,6 +787,12 @@ class Game {
     const cfg = this.getLevelConfig(this.level);
     this.lives = cfg.lives;
     this.levelTimeRemaining = cfg.timeLimit;
+    this.levelMap = createLevel1Map();
+    this.robot.gridX = 1;
+    this.robot.gridY = 16;
+    this.robot.visualX = 1;
+    this.robot.visualY = 16;
+    this.robot.direction = 'right';
     this.holdPiece = null;
     this.canHold = true;
     this.nextPiece = this.createPiece();
@@ -995,7 +1043,7 @@ class Game {
     this.particles.update(dt);
     this.robot.update(dt);
     const ghostY = this.activePiece ? this.getGhostY() : 0;
-    this.renderer.renderMain(this.board, this.activePiece, ghostY, this.particles, this.robot);
+    this.renderer.renderMain(this.board, this.activePiece, ghostY, this.particles, this.robot, this.levelMap);
 
     requestAnimationFrame(t => this.loop(t));
   }
@@ -1081,8 +1129,17 @@ class ProgramWorkspace {
 
   async runInstruction(cmd) {
     if (!this.robot) return;
-    if (cmd === 'forward') this.robot.moveForward(COLS, ROWS);
-    else if (cmd === 'left') this.robot.turnLeft();
+    const map = this.game ? this.game.levelMap : null;
+    if (cmd === 'forward') {
+      const moved = this.robot.moveForward(COLS, ROWS, map);
+      if (!moved && this.game) {
+        this.game.handleFailedAttempt('Hit a wall!');
+      }
+      if (map && map[this.robot.gridY][this.robot.gridX] === 'destination' && this.game) {
+        this.game.awardProgrammingSuccess(this.blocks.length);
+        this.game.triggerLevelComplete();
+      }
+    } else if (cmd === 'left') this.robot.turnLeft();
     else if (cmd === 'right') this.robot.turnRight();
   }
 
