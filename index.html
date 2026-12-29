@@ -24,8 +24,30 @@
     </header>
 
     <main class="game-layout">
-      <!-- Left Panel: Hold & Controls -->
+      <!-- Left Panel: Coding Blocks & Hold -->
       <aside class="side-panel left-panel">
+        <div class="panel-card coding-blocks-panel">
+          <h2>CODING BLOCKS</h2>
+          <div class="code-block-list">
+            <button type="button" class="code-block block-forward" data-cmd="forward">
+              <span class="block-icon">→</span>
+              <span class="block-label">moveForward()</span>
+            </button>
+            <button type="button" class="code-block block-right" data-cmd="right">
+              <span class="block-icon">↻</span>
+              <span class="block-label">turnRight()</span>
+            </button>
+            <button type="button" class="code-block block-left" data-cmd="left">
+              <span class="block-icon">↺</span>
+              <span class="block-label">turnLeft()</span>
+            </button>
+            <button type="button" class="code-block block-repeat" data-cmd="repeat">
+              <span class="block-icon">⟳</span>
+              <span class="block-label">repeat(n) { }</span>
+            </button>
+          </div>
+        </div>
+
         <div class="panel-card">
           <h2>HOLD <span class="key-hint">[C]</span></h2>
           <canvas id="hold-canvas" width="120" height="120"></canvas>
