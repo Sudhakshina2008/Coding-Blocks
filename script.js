@@ -1716,8 +1716,22 @@ window.addEventListener('DOMContentLoaded', () => {
     game.ui.overlay.classList.remove('hidden');
   });
 
+  const helpModal = document.getElementById('help-modal');
+  const btnCloseHelp = document.getElementById('btn-close-help');
+  const btnPauseHelp = document.getElementById('btn-pause-help');
+
   btnMenuInst.addEventListener('click', () => {
-    instBox.classList.toggle('hidden');
+    helpModal.classList.remove('hidden');
+  });
+
+  if (btnPauseHelp) {
+    btnPauseHelp.addEventListener('click', () => {
+      helpModal.classList.remove('hidden');
+    });
+  }
+
+  btnCloseHelp.addEventListener('click', () => {
+    helpModal.classList.add('hidden');
   });
 
   btnMenuSound.addEventListener('click', () => {

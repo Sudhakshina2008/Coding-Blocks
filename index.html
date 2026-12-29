@@ -111,6 +111,7 @@
             <div id="pause-actions" class="pause-actions hidden">
               <button id="btn-resume" class="btn btn-primary">▶ Resume</button>
               <button id="btn-restart-level" class="btn btn-secondary">↻ Restart Level</button>
+              <button id="btn-pause-help" class="btn btn-secondary">❓ Help &amp; Rules</button>
               <button id="btn-main-menu" class="btn btn-secondary">🏠 Main Menu</button>
             </div>
           </div>
@@ -174,6 +175,50 @@
         </div>
       </aside>
     </main>
+  </div>
+
+  <div id="help-modal" class="help-modal hidden" role="dialog" aria-label="Game Help">
+    <div class="help-card">
+      <div class="help-header">
+        <h2>📖 CODING BLOCKS — HELP &amp; RULES</h2>
+        <button id="btn-close-help" class="btn btn-secondary" type="button">✕ Close</button>
+      </div>
+      <div class="help-grid">
+        <section class="help-section">
+          <h3>🧩 Coding Blocks</h3>
+          <ul>
+            <li><strong>→ moveForward()</strong>: Moves robot 1 cell forward.</li>
+            <li><strong>↻ turnRight()</strong>: Turns robot 90° clockwise.</li>
+            <li><strong>↺ turnLeft()</strong>: Turns robot 90° counter-clockwise.</li>
+            <li><strong>⟳ repeat(n) { }</strong>: Repeats the previous block 2×.</li>
+          </ul>
+        </section>
+        <section class="help-section">
+          <h3>⌨️ Keyboard &amp; 🖱️ Mouse</h3>
+          <ul>
+            <li><strong>Drag / Double-click</strong>: Add block to Workspace.</li>
+            <li><strong>Click / Alt+↑↓ / Del</strong>: Select, reorder, or delete block.</li>
+            <li><strong>Enter</strong>: Execute program &bull; <strong>Space</strong>: Pause &bull; <strong>R</strong>: Restart.</li>
+            <li><strong>M</strong>: Mute / unmute audio.</li>
+          </ul>
+        </section>
+        <section class="help-section">
+          <h3>💥 Collision Rules</h3>
+          <ul>
+            <li><strong>Walls &amp; Closed Gates</strong>: Block movement and cost 1 life.</li>
+            <li><strong>Moving Hazards</strong>: Cost 1 life and reset robot to start.</li>
+            <li><strong>Switches</strong>: Stepping on a purple switch opens gates.</li>
+          </ul>
+        </section>
+        <section class="help-section">
+          <h3>🎯 Level Objectives</h3>
+          <ul>
+            <li><strong>Level 1 (Green Training)</strong>: Guide robot to the destination flag.</li>
+            <li><strong>Level 2 (Cyber Arena)</strong>: Activate switch, dodge hazards, reach exit in 180s.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
   </div>
 
   <script src="script.js"></script>
