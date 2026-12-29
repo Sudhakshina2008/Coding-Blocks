@@ -592,8 +592,11 @@ class RobotCharacter {
       left: [-1, 0],
       right: [1, 0]
     }[this.direction];
-    const nx = Math.max(0, Math.min(cols - 1, this.gridX + delta[0]));
-    const ny = Math.max(0, Math.min(rows - 1, this.gridY + delta[1]));
+    const nx = this.gridX + delta[0];
+    const ny = this.gridY + delta[1];
+    if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) {
+      return false; // Blocked by arena boundary
+    }
     if (levelMap && (levelMap[ny][nx] === 'wall' || levelMap[ny][nx] === 'techWall' || levelMap[ny][nx] === 'blocked' || levelMap[ny][nx] === 'gate')) {
       return false; // Blocked by static wall or closed gate
     }
