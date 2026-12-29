@@ -983,6 +983,13 @@ class Game {
     this.lines = 0;
     this.loadLevel(1);
     this.holdPiece = null;
+    if (this.workspace) {
+      this.workspace.blocks = [];
+      this.workspace.selectedIndex = -1;
+      this.workspace.runningIndex = -1;
+      this.workspace.isRunning = false;
+      this.workspace.render();
+    }
     this.canHold = true;
     this.nextPiece = this.createPiece();
     this.spawnNext();
