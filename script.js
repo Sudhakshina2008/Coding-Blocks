@@ -267,6 +267,103 @@ class Board {
 }
 
 /**
+ * Modular 2D Tile Renderer for arena terrain and object types:
+ * grass, floor, wall, path, destination, and blocked areas.
+ */
+class TileRenderer {
+  static PALETTE = {
+    grass: { base: '#15803d', light: '#22c55e', dark: '#14532d' },
+    floor: { base: '#1e293b', light: '#334155', dark: '#0f172a' },
+    wall: { base: '#475569', light: '#64748b', dark: '#334155' },
+    path: { base: '#d97706', light: '#fbbf24', dark: '#92400e' },
+    destination: { base: '#0284c7', light: '#38bdf8', dark: '#0369a1' },
+    blocked: { base: '#be123c', light: '#fb7185', dark: '#881337' }
+  };
+
+  static drawTile(ctx, type, gx, gy, size) {
+    const pad = 2;
+    const x = gx * size + pad;
+    const y = gy * size + pad;
+    const s = size - pad * 2;
+    const r = Math.max(4, Math.floor(size * 0.16));
+    const colors = this.PALETTE[type] || this.PALETTE.floor;
+
+    ctx.save();
+
+    // Soft drop shadow
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
+
+    // Base rounded tile
+    ctx.fillStyle = colors.base;
+    ctx.beginPath();
+    ctx.roundRect(x, y, s, s, r);
+    ctx.fill();
+
+    ctx.shadowColor = 'transparent';
+
+    // Top highlight bevel
+    ctx.fillStyle = colors.light;
+    ctx.globalAlpha = 0.25;
+    ctx.beginPath();
+    ctx.roundRect(x + 2, y + 2, s - 4, Math.max(3, s * 0.18), r / 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Distinct visual motif per tile type
+    if (type === 'grass') {
+      ctx.strokeStyle = colors.light;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const bx = x + s * (0.28 + i * 0.22);
+        const by = y + s * 0.72;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx - 2, by - s * 0.24);
+        ctx.stroke();
+      }
+    } else if (type === 'wall') {
+      ctx.strokeStyle = colors.dark;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
+      ctx.beginPath();
+      ctx.moveTo(x + 3, y + s * 0.5);
+      ctx.lineTo(x + s - 3, y + s * 0.5);
+      ctx.stroke();
+    } else if (type === 'path') {
+      ctx.fillStyle = colors.light;
+      ctx.beginPath();
+      ctx.arc(x + s * 0.5, y + s * 0.5, Math.max(2.5, s * 0.12), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'destination') {
+      ctx.strokeStyle = colors.light;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x + s * 0.5, y + s * 0.5, s * 0.26, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(x + s * 0.5, y + s * 0.5, s * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'blocked') {
+      ctx.strokeStyle = colors.light;
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + s * 0.28, y + s * 0.28);
+      ctx.lineTo(x + s * 0.72, y + s * 0.72);
+      ctx.moveTo(x + s * 0.72, y + s * 0.28);
+      ctx.lineTo(x + s * 0.28, y + s * 0.72);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
  * Canvas Renderer for the main board, ghost piece, and preview canvases.
  */
 class Renderer {
