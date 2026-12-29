@@ -899,6 +899,10 @@ class Game {
       progressText: document.getElementById('progress-text'),
       progressFill: document.getElementById('progress-fill'),
       btnStart: document.getElementById('btn-start'),
+      pauseActions: document.getElementById('pause-actions'),
+      btnResume: document.getElementById('btn-resume'),
+      btnRestartLevel: document.getElementById('btn-restart-level'),
+      btnMainMenu: document.getElementById('btn-main-menu'),
       btnPause: document.getElementById('btn-pause'),
       btnMute: document.getElementById('btn-mute')
     };
@@ -1120,16 +1124,43 @@ class Game {
       this.state = 'paused';
       this.sound.stopMusic();
       this.ui.overlayTitle.textContent = 'PAUSED';
-      this.ui.overlayMsg.textContent = 'Take a breather. Press Resume or P to continue.';
-      this.ui.btnStart.textContent = '▶ Resume';
+      this.ui.overlayMsg.textContent = 'Game frozen. Choose an option below:';
+      this.ui.btnStart.classList.add('hidden');
+      this.ui.pauseActions.classList.remove('hidden');
       this.ui.overlay.classList.remove('hidden');
     } else if (this.state === 'paused') {
       this.state = 'playing';
       this.sound.startMusic();
+      this.ui.pauseActions.classList.add('hidden');
+      this.ui.btnStart.classList.remove('hidden');
       this.ui.overlay.classList.add('hidden');
       this.lastTime = performance.now();
       requestAnimationFrame(t => this.loop(t));
     }
+  }
+
+  restartCurrentLevel() {
+    this.board.reset();
+    this.particles = new ParticleSystem();
+    this.score = 0;
+    this.lines = 0;
+    this.loadLevel(this.level);
+    if (this.workspace) {
+      this.workspace.blocks = [];
+      this.workspace.selectedIndex = -1;
+      this.workspace.runningIndex = -1;
+      this.workspace.isRunning = false;
+      this.workspace.render();
+    }
+    this.state = 'playing';
+    this.sound.stopMusic();
+    this.sound.startMusic();
+    this.ui.pauseActions.classList.add('hidden');
+    this.ui.btnStart.classList.remove('hidden');
+    this.ui.overlay.classList.add('hidden');
+    this.updateHUD();
+    this.lastTime = performance.now();
+    requestAnimationFrame(t => this.loop(t));
   }
 
   triggerGameOver() {
@@ -1296,6 +1327,15 @@ class Game {
     });
 
     this.ui.btnPause.addEventListener('click', () => this.togglePause());
+    this.ui.btnResume.addEventListener('click', () => this.togglePause());
+    this.ui.btnRestartLevel.addEventListener('click', () => this.restartCurrentLevel());
+    this.ui.btnMainMenu.addEventListener('click', () => {
+      this.state = 'idle';
+      this.sound.stopMusic();
+      this.ui.pauseActions.classList.add('hidden');
+      this.ui.btnStart.classList.remove('hidden');
+      document.getElementById('main-menu').classList.remove('hidden');
+    });
 
     this.ui.btnMute.addEventListener('click', () => {
       this.sound.muted = !this.sound.muted;
@@ -1407,6 +1447,10 @@ class ProgramWorkspace {
     this.isRunning = true;
 
     for (let i = 0; i < this.blocks.length; i++) {
+      while (this.game && this.game.state === 'paused') {
+        await this.delay(100);
+      }
+      if (this.game && this.game.state !== 'playing') break;
       this.runningIndex = i;
       this.render();
 

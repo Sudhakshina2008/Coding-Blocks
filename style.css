@@ -582,6 +582,17 @@ kbd {
   display: none;
 }
 
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.pause-actions.hidden {
+  display: none;
+}
+
 .overlay-stats div {
   display: flex;
   flex-direction: column;
