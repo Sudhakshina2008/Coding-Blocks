@@ -856,7 +856,8 @@ class Game {
     this.highScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
     this.ui.best.textContent = this.highScore;
 
-    this.state = 'idle'; // idle | playing | paused | gameover
+    this.state = 'idle'; // idle | playing | paused | gameover | level2_intro | all_complete
+    this.level2Unlocked = false;
     this.levelMap = createLevel1Map();
     this.hazards = [];
     this.robot = new RobotCharacter(1, 16);
@@ -1131,7 +1132,6 @@ class Game {
   }
 
   triggerLevelComplete() {
-    this.state = 'completed';
     this.sound.compile(4);
     this.particles.emitRowBurst(this.robot.gridY * BLOCK_SIZE, '#10b981');
     this.particles.emitRowBurst((this.robot.gridY - 1) * BLOCK_SIZE, '#38bdf8');
@@ -1142,13 +1142,23 @@ class Game {
     }
     this.updateHUD();
 
-    this.ui.overlayTitle.textContent = `LEVEL ${this.level} COMPLETE!`;
-    this.ui.overlayMsg.textContent = 'Victory! The robot reached the destination flag.';
     this.ui.finalScore.textContent = this.score;
     this.ui.finalLines.textContent = this.lines;
     this.ui.finalBest.textContent = this.highScore;
     this.ui.overlayStats.classList.remove('hidden');
-    this.ui.btnStart.textContent = '▶ Continue';
+
+    if (this.level === 1) {
+      this.state = 'completed';
+      this.level2Unlocked = true;
+      this.ui.overlayTitle.textContent = 'LEVEL 1 COMPLETE!';
+      this.ui.overlayMsg.textContent = '✓ Objective Completed: Robot reached the Green Training destination! Level 2 is now unlocked.';
+      this.ui.btnStart.textContent = '▶ Continue to Level 2';
+    } else {
+      this.state = 'all_complete';
+      this.ui.overlayTitle.textContent = 'ALL LEVELS COMPLETE!';
+      this.ui.overlayMsg.textContent = '✓ Final Victory: Switch activated, hazards avoided, and Cyber Arena conquered!';
+      this.ui.btnStart.textContent = '↻ Play Again';
+    }
     this.ui.overlay.classList.remove('hidden');
   }
 
@@ -1210,12 +1220,17 @@ class Game {
     this.ui.btnStart.addEventListener('click', () => {
       if (this.state === 'paused') {
         this.togglePause();
-      } else if (this.state === 'completed') {
-        this.loadLevel(this.level + 1);
+      } else if (this.state === 'completed' && this.level2Unlocked) {
+        this.state = 'level2_intro';
+        this.loadLevel(2);
+        this.updateHUD();
+        this.ui.overlayTitle.textContent = 'LEVEL 2: CYBER ARENA';
+        this.ui.overlayMsg.textContent = 'Objective: Step on the purple switch to open the gate, avoid moving red hazards, and reach the exit within 180s!';
+        this.ui.overlayStats.classList.add('hidden');
+        this.ui.btnStart.textContent = '▶ Start Level 2';
+      } else if (this.state === 'level2_intro') {
         this.state = 'playing';
         this.ui.overlay.classList.add('hidden');
-        this.ui.overlayStats.classList.add('hidden');
-        this.updateHUD();
         this.lastTime = performance.now();
         requestAnimationFrame(t => this.loop(t));
       } else {
