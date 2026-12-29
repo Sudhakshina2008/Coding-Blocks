@@ -276,6 +276,12 @@ body {
   color: #0f172a;
   cursor: grab;
   user-select: none;
+  border: 2px solid transparent;
+}
+
+.workspace-block.selected {
+  border-color: #f8fafc;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.7);
 }
 
 .workspace-block.drop-before {

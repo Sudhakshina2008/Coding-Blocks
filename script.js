@@ -929,11 +929,18 @@ class Game {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', ' '].includes(e.key)) {
         if (this.state === 'playing') e.preventDefault();
       }
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.move(-1);
+      if (e.key === 'Enter') {
+        if (this.state === 'idle' || this.state === 'gameover') this.start();
+        else if (this.state === 'paused') this.togglePause();
+        else if (this.workspace) this.workspace.execute();
+      } else if (e.key === ' ') {
+        this.togglePause();
+      } else if (e.key === 'r' || e.key === 'R') {
+        this.start();
+      } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.move(-1);
       else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.move(1);
       else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') this.rotate();
       else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') this.softDrop();
-      else if (e.key === ' ') this.hardDrop();
       else if (e.key === 'c' || e.key === 'C' || e.key === 'Shift') this.hold();
       else if (e.key === 'p' || e.key === 'P') this.togglePause();
       else if (e.key === 'm' || e.key === 'M') this.ui.btnMute.click();
@@ -967,13 +974,29 @@ class ProgramWorkspace {
     this.container = document.getElementById('program-workspace');
     this.clearBtn = document.getElementById('btn-clear-workspace');
     this.blocks = [];
+    this.selectedIndex = -1;
     this.dragSourceIndex = null;
     this.bindEvents();
     this.render();
   }
 
+  execute() {
+    if (this.blocks.length === 0) return;
+    this.container.classList.add('drag-over');
+    setTimeout(() => this.container.classList.remove('drag-over'), 250);
+  }
+
   bindEvents() {
     document.querySelectorAll('.code-block[draggable="true"]').forEach(btn => {
+      btn.title = `Drag or double-click to add ${btn.dataset.cmd} block`;
+      btn.addEventListener('dblclick', () => {
+        const cmd = btn.dataset.cmd;
+        if (ProgramWorkspace.VALID_COMMANDS[cmd]) {
+          this.blocks.push(cmd);
+          this.selectedIndex = this.blocks.length - 1;
+          this.render();
+        }
+      });
       btn.addEventListener('dragstart', e => {
         const cmd = btn.dataset.cmd;
         if (!ProgramWorkspace.VALID_COMMANDS[cmd]) {
@@ -1023,7 +1046,30 @@ class ProgramWorkspace {
 
     this.clearBtn.addEventListener('click', () => {
       this.blocks = [];
+      this.selectedIndex = -1;
       this.render();
+    });
+
+    document.addEventListener('keydown', e => {
+      if (this.selectedIndex < 0 || this.selectedIndex >= this.blocks.length) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        this.blocks.splice(this.selectedIndex, 1);
+        this.selectedIndex = Math.min(this.selectedIndex, this.blocks.length - 1);
+        this.render();
+      } else if (e.altKey && e.key === 'ArrowUp' && this.selectedIndex > 0) {
+        e.preventDefault();
+        const [m] = this.blocks.splice(this.selectedIndex, 1);
+        this.selectedIndex--;
+        this.blocks.splice(this.selectedIndex, 0, m);
+        this.render();
+      } else if (e.altKey && e.key === 'ArrowDown' && this.selectedIndex < this.blocks.length - 1) {
+        e.preventDefault();
+        const [m] = this.blocks.splice(this.selectedIndex, 1);
+        this.selectedIndex++;
+        this.blocks.splice(this.selectedIndex, 0, m);
+        this.render();
+      }
     });
   }
 
@@ -1046,9 +1092,16 @@ class ProgramWorkspace {
     this.blocks.forEach((cmd, idx) => {
       const meta = ProgramWorkspace.VALID_COMMANDS[cmd];
       const item = document.createElement('div');
-      item.className = `workspace-block ${meta.cls}`;
+      item.className = `workspace-block ${meta.cls}${idx === this.selectedIndex ? ' selected' : ''}`;
       item.draggable = true;
+      item.title = 'Click to select • Drag or Alt+↑/↓ to reorder • Del to remove';
       item.innerHTML = `<span>${meta.icon} ${meta.label}</span>`;
+
+      item.addEventListener('click', e => {
+        if (e.target.closest('.btn-remove-block')) return;
+        this.selectedIndex = idx;
+        this.render();
+      });
 
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
@@ -1124,6 +1177,6 @@ class ProgramWorkspace {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  new Game();
-  new ProgramWorkspace();
+  const game = new Game();
+  game.workspace = new ProgramWorkspace();
 });
