@@ -952,13 +952,15 @@ class Game {
     }
     this.updateHUD();
 
-    this.ui.overlayTitle.textContent = 'BUILD FAILED';
-    this.ui.overlayMsg.textContent = 'Stack overflow! Ready to recompile?';
+    this.ui.overlayTitle.textContent = 'GAME OVER';
+    this.ui.overlayMsg.textContent = this.lives <= 0
+      ? 'Out of lives! Ready to try again?'
+      : 'Time ran out! Ready to try again?';
     this.ui.finalScore.textContent = this.score;
     this.ui.finalLines.textContent = this.lines;
     this.ui.finalBest.textContent = this.highScore;
     this.ui.overlayStats.classList.remove('hidden');
-    this.ui.btnStart.textContent = '↻ Play Again';
+    this.ui.btnStart.textContent = '↻ Restart';
     this.ui.overlay.classList.remove('hidden');
   }
 
@@ -996,9 +998,22 @@ class Game {
   triggerLevelComplete() {
     this.state = 'completed';
     this.sound.compile(4);
+    this.particles.emitRowBurst(this.robot.gridY * BLOCK_SIZE, '#10b981');
+    this.particles.emitRowBurst((this.robot.gridY - 1) * BLOCK_SIZE, '#38bdf8');
+
+    if (this.score > this.highScore) {
+      this.highScore = this.score;
+      localStorage.setItem(STORAGE_KEY, String(this.highScore));
+    }
+    this.updateHUD();
+
     this.ui.overlayTitle.textContent = `LEVEL ${this.level} COMPLETE!`;
-    this.ui.overlayMsg.textContent = 'Great job! Ready for the next level?';
-    this.ui.btnStart.textContent = '▶ Next Level';
+    this.ui.overlayMsg.textContent = 'Victory! The robot reached the destination flag.';
+    this.ui.finalScore.textContent = this.score;
+    this.ui.finalLines.textContent = this.lines;
+    this.ui.finalBest.textContent = this.highScore;
+    this.ui.overlayStats.classList.remove('hidden');
+    this.ui.btnStart.textContent = '▶ Continue';
     this.ui.overlay.classList.remove('hidden');
   }
 
@@ -1052,6 +1067,22 @@ class Game {
     this.ui.btnStart.addEventListener('click', () => {
       if (this.state === 'paused') {
         this.togglePause();
+      } else if (this.state === 'completed') {
+        this.level++;
+        const cfg = this.getLevelConfig(this.level);
+        this.lives = cfg.lives;
+        this.levelTimeRemaining = cfg.timeLimit;
+        this.robot.gridX = 1;
+        this.robot.gridY = 16;
+        this.robot.visualX = 1;
+        this.robot.visualY = 16;
+        this.robot.direction = 'right';
+        this.state = 'playing';
+        this.ui.overlay.classList.add('hidden');
+        this.ui.overlayStats.classList.add('hidden');
+        this.updateHUD();
+        this.lastTime = performance.now();
+        requestAnimationFrame(t => this.loop(t));
       } else {
         this.start();
       }
