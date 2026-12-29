@@ -24,27 +24,37 @@
     </header>
 
     <main class="game-layout">
-      <!-- Left Panel: Coding Blocks & Hold -->
+      <!-- Left Panel: Coding Blocks & Program Workspace -->
       <aside class="side-panel left-panel">
         <div class="panel-card coding-blocks-panel">
           <h2>CODING BLOCKS</h2>
           <div class="code-block-list">
-            <button type="button" class="code-block block-forward" data-cmd="forward">
+            <button type="button" class="code-block block-forward" draggable="true" data-cmd="forward">
               <span class="block-icon">→</span>
               <span class="block-label">moveForward()</span>
             </button>
-            <button type="button" class="code-block block-right" data-cmd="right">
+            <button type="button" class="code-block block-right" draggable="true" data-cmd="right">
               <span class="block-icon">↻</span>
               <span class="block-label">turnRight()</span>
             </button>
-            <button type="button" class="code-block block-left" data-cmd="left">
+            <button type="button" class="code-block block-left" draggable="true" data-cmd="left">
               <span class="block-icon">↺</span>
               <span class="block-label">turnLeft()</span>
             </button>
-            <button type="button" class="code-block block-repeat" data-cmd="repeat">
+            <button type="button" class="code-block block-repeat" draggable="true" data-cmd="repeat">
               <span class="block-icon">⟳</span>
               <span class="block-label">repeat(n) { }</span>
             </button>
+          </div>
+        </div>
+
+        <div class="panel-card workspace-panel">
+          <div class="workspace-header">
+            <h2>WORKSPACE</h2>
+            <button id="btn-clear-workspace" type="button" class="btn-clear" title="Clear Workspace">Clear</button>
+          </div>
+          <div id="program-workspace" class="workspace-dropzone" aria-label="Program Workspace">
+            <p class="workspace-empty">Drag blocks here</p>
           </div>
         </div>
 

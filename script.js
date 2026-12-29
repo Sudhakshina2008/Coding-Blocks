@@ -952,6 +952,178 @@ class Game {
   }
 }
 
+/**
+ * Drag-and-Drop Program Workspace for building and reordering coding blocks.
+ */
+class ProgramWorkspace {
+  static VALID_COMMANDS = {
+    forward: { label: 'moveForward()', icon: '→', cls: 'block-forward' },
+    right: { label: 'turnRight()', icon: '↻', cls: 'block-right' },
+    left: { label: 'turnLeft()', icon: '↺', cls: 'block-left' },
+    repeat: { label: 'repeat(n) { }', icon: '⟳', cls: 'block-repeat' }
+  };
+
+  constructor() {
+    this.container = document.getElementById('program-workspace');
+    this.clearBtn = document.getElementById('btn-clear-workspace');
+    this.blocks = [];
+    this.dragSourceIndex = null;
+    this.bindEvents();
+    this.render();
+  }
+
+  bindEvents() {
+    document.querySelectorAll('.code-block[draggable="true"]').forEach(btn => {
+      btn.addEventListener('dragstart', e => {
+        const cmd = btn.dataset.cmd;
+        if (!ProgramWorkspace.VALID_COMMANDS[cmd]) {
+          e.preventDefault();
+          return;
+        }
+        this.dragSourceIndex = null;
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'palette', cmd }));
+      });
+    });
+
+    this.container.addEventListener('dragover', e => {
+      e.preventDefault();
+      this.container.classList.add('drag-over');
+    });
+
+    this.container.addEventListener('dragleave', e => {
+      if (!this.container.contains(e.relatedTarget)) {
+        this.container.classList.remove('drag-over');
+      }
+    });
+
+    this.container.addEventListener('drop', e => {
+      e.preventDefault();
+      this.container.classList.remove('drag-over');
+      this.clearDropIndicators();
+
+      let payload = null;
+      try {
+        payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+      } catch {
+        return; // Prevent invalid non-block drops
+      }
+
+      if (!payload || !ProgramWorkspace.VALID_COMMANDS[payload.cmd]) return;
+
+      if (payload.type === 'palette') {
+        this.blocks.push(payload.cmd);
+        this.render();
+      } else if (payload.type === 'workspace' && typeof payload.index === 'number') {
+        const [moved] = this.blocks.splice(payload.index, 1);
+        this.blocks.push(moved);
+        this.render();
+      }
+    });
+
+    this.clearBtn.addEventListener('click', () => {
+      this.blocks = [];
+      this.render();
+    });
+  }
+
+  clearDropIndicators() {
+    this.container.querySelectorAll('.workspace-block').forEach(el => {
+      el.classList.remove('drop-before', 'drop-after');
+    });
+  }
+
+  render() {
+    this.container.innerHTML = '';
+    if (this.blocks.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'workspace-empty';
+      empty.textContent = 'Drag blocks here';
+      this.container.appendChild(empty);
+      return;
+    }
+
+    this.blocks.forEach((cmd, idx) => {
+      const meta = ProgramWorkspace.VALID_COMMANDS[cmd];
+      const item = document.createElement('div');
+      item.className = `workspace-block ${meta.cls}`;
+      item.draggable = true;
+      item.innerHTML = `<span>${meta.icon} ${meta.label}</span>`;
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn-remove-block';
+      removeBtn.title = 'Remove block';
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', () => {
+        this.blocks.splice(idx, 1);
+        this.render();
+      });
+      item.appendChild(removeBtn);
+
+      item.addEventListener('dragstart', e => {
+        this.dragSourceIndex = idx;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'workspace', cmd, index: idx }));
+      });
+
+      item.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.clearDropIndicators();
+        const rect = item.getBoundingClientRect();
+        const isBefore = e.clientY < rect.top + rect.height / 2;
+        item.classList.add(isBefore ? 'drop-before' : 'drop-after');
+      });
+
+      item.addEventListener('dragleave', () => {
+        item.classList.remove('drop-before', 'drop-after');
+      });
+
+      item.addEventListener('drop', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.container.classList.remove('drag-over');
+
+        let payload = null;
+        try {
+          payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+        } catch {
+          this.clearDropIndicators();
+          return;
+        }
+
+        if (!payload || !ProgramWorkspace.VALID_COMMANDS[payload.cmd]) {
+          this.clearDropIndicators();
+          return;
+        }
+
+        const rect = item.getBoundingClientRect();
+        const isBefore = e.clientY < rect.top + rect.height / 2;
+        let targetIdx = isBefore ? idx : idx + 1;
+
+        if (payload.type === 'palette') {
+          this.blocks.splice(targetIdx, 0, payload.cmd);
+        } else if (payload.type === 'workspace' && typeof payload.index === 'number') {
+          if (payload.index === idx) {
+            this.clearDropIndicators();
+            return; // Prevent dropping onto itself
+          }
+          const [moved] = this.blocks.splice(payload.index, 1);
+          if (payload.index < targetIdx) targetIdx--;
+          this.blocks.splice(targetIdx, 0, moved);
+        }
+
+        this.clearDropIndicators();
+        this.render();
+      });
+
+      this.container.appendChild(item);
+    });
+  }
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   new Game();
+  new ProgramWorkspace();
 });

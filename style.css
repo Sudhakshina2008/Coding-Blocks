@@ -211,6 +211,98 @@ body {
   background: linear-gradient(135deg, #fbbf24, #f59e0b);
 }
 
+.workspace-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.workspace-header h2 {
+  margin-bottom: 0;
+}
+
+.btn-clear {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-clear:hover {
+  background: rgba(244, 63, 94, 0.28);
+}
+
+.workspace-dropzone {
+  min-height: 110px;
+  max-height: 180px;
+  overflow-y: auto;
+  background: #0b1224;
+  border: 1.5px dashed var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.workspace-dropzone.drag-over {
+  border-color: var(--accent-cyan);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.workspace-empty {
+  margin: auto;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.workspace-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-family: 'Cascadia Code', 'Fira Code', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: grab;
+  user-select: none;
+}
+
+.workspace-block.drop-before {
+  box-shadow: 0 -3px 0 0 #38bdf8;
+}
+
+.workspace-block.drop-after {
+  box-shadow: 0 3px 0 0 #38bdf8;
+}
+
+.btn-remove-block {
+  background: rgba(15, 23, 42, 0.22);
+  color: #0f172a;
+  border: none;
+  border-radius: 4px;
+  width: 18px;
+  height: 18px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.btn-remove-block:hover {
+  background: rgba(15, 23, 42, 0.4);
+}
+
 .controls-list {
   list-style: none;
   display: flex;
