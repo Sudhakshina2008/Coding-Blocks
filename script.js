@@ -1550,4 +1550,54 @@ class ProgramWorkspace {
 window.addEventListener('DOMContentLoaded', () => {
   const game = new Game();
   game.workspace = new ProgramWorkspace(game.robot, game);
+
+  // Main Menu & Animated Robot Background
+  const mainMenu = document.getElementById('main-menu');
+  const btnMenuPlay = document.getElementById('btn-menu-play');
+  const btnMenuInst = document.getElementById('btn-menu-instructions');
+  const btnMenuSound = document.getElementById('btn-menu-sound');
+  const instBox = document.getElementById('menu-instructions-box');
+  const bgCanvas = document.getElementById('menu-bg-canvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  const bgRobot = new RobotCharacter(4, 3);
+  bgRobot.direction = 'right';
+
+  let menuActive = true;
+  let lastBgTime = performance.now();
+
+  function animateMenuBg(now) {
+    if (!menuActive) return;
+    const dt = Math.min(0.05, (now - lastBgTime) / 1000);
+    lastBgTime = now;
+
+    bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+    bgRobot.visualX = 4 + Math.sin(now * 0.0012) * 3.2;
+    bgRobot.visualY = 3 + Math.cos(now * 0.0015) * 1.4;
+    bgRobot.direction = Math.cos(now * 0.0012) >= 0 ? 'right' : 'left';
+    bgRobot.update(dt);
+    bgRobot.draw(bgCtx, 56);
+
+    requestAnimationFrame(animateMenuBg);
+  }
+  requestAnimationFrame(animateMenuBg);
+
+  btnMenuPlay.addEventListener('click', () => {
+    menuActive = false;
+    mainMenu.classList.add('hidden');
+    // Ensure Level 1 introduction screen is shown
+    game.ui.overlayTitle.textContent = 'LEVEL 1: GREEN TRAINING';
+    game.ui.overlayMsg.textContent = 'Arrange coding blocks in the Workspace to guide the robot from the start tile to the destination flag—avoiding static walls!';
+    game.ui.overlayStats.classList.add('hidden');
+    game.ui.btnStart.textContent = '▶ Start Compiling';
+    game.ui.overlay.classList.remove('hidden');
+  });
+
+  btnMenuInst.addEventListener('click', () => {
+    instBox.classList.toggle('hidden');
+  });
+
+  btnMenuSound.addEventListener('click', () => {
+    game.ui.btnMute.click();
+    btnMenuSound.textContent = game.sound.muted ? '🔇 Sound: OFF' : '🔊 Sound: ON';
+  });
 });

@@ -8,6 +8,23 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div id="main-menu" class="main-menu">
+    <canvas id="menu-bg-canvas" class="menu-bg-canvas" width="600" height="400"></canvas>
+    <div class="menu-card">
+      <img src="assets/icon.svg" alt="Coding Blocks" class="menu-logo" />
+      <h1 class="menu-title">CODING BLOCKS</h1>
+      <p class="menu-tagline">Program the robot. Master the grid. Conquer every level.</p>
+      <div class="menu-buttons">
+        <button id="btn-menu-play" class="btn btn-primary">▶ Play Game</button>
+        <button id="btn-menu-instructions" class="btn btn-secondary">📖 Instructions</button>
+        <button id="btn-menu-sound" class="btn btn-secondary">🔊 Sound: ON</button>
+      </div>
+      <div id="menu-instructions-box" class="menu-instructions hidden">
+        <p><strong>How to Play:</strong> Drag or double-click coding blocks into the Workspace, arrange them in order, and press <strong>Enter</strong> to guide the robot to the destination flag while avoiding walls and hazards.</p>
+      </div>
+    </div>
+  </div>
+
   <div class="app-shell">
     <header class="top-bar">
       <div class="brand">
