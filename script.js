@@ -701,8 +701,8 @@ class RobotCharacter {
 class Renderer {
   constructor(mainCanvas, nextCanvas, holdCanvas) {
     this.ctx = mainCanvas.getContext('2d');
-    this.nextCtx = nextCanvas.getContext('2d');
-    this.holdCtx = holdCanvas.getContext('2d');
+    this.nextCtx = nextCanvas ? nextCanvas.getContext('2d') : null;
+    this.holdCtx = holdCanvas ? holdCanvas.getContext('2d') : null;
   }
 
   drawBlock(ctx, x, y, size, color, label, alpha = 1) {
@@ -852,6 +852,7 @@ class Renderer {
   }
 
   renderPreview(ctx, piece) {
+    if (!ctx) return;
     const size = 24;
     ctx.clearRect(0, 0, 120, 120);
     if (!piece) return;
