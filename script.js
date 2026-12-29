@@ -9,6 +9,16 @@ const ROWS = 20;
 const BLOCK_SIZE = 32;
 const STORAGE_KEY = 'coding_blocks_high_score';
 
+/**
+ * Configurable per-level settings for independent timer, lives, and scoring.
+ */
+const LEVEL_CONFIGS = [
+  { level: 1, timeLimit: 120, lives: 3, pointsPerSuccess: 150 },
+  { level: 2, timeLimit: 100, lives: 3, pointsPerSuccess: 250 },
+  { level: 3, timeLimit: 90, lives: 2, pointsPerSuccess: 400 },
+  { level: 4, timeLimit: 75, lives: 2, pointsPerSuccess: 600 }
+];
+
 const BLOCK_TYPES = [
   {
     name: 'var',
@@ -702,8 +712,8 @@ class Game {
     this.score = 0;
     this.lines = 0;
     this.level = 1;
-    this.lives = 3;
-    this.elapsedTime = 0;
+    this.lives = LEVEL_CONFIGS[0].lives;
+    this.levelTimeRemaining = LEVEL_CONFIGS[0].timeLimit;
     this.dropTimer = 0;
     this.lastTime = 0;
 
@@ -722,14 +732,19 @@ class Game {
     };
   }
 
+  getLevelConfig(levelNum) {
+    return LEVEL_CONFIGS[Math.min(levelNum - 1, LEVEL_CONFIGS.length - 1)];
+  }
+
   start() {
     this.board.reset();
     this.particles = new ParticleSystem();
     this.score = 0;
     this.lines = 0;
     this.level = 1;
-    this.lives = 3;
-    this.elapsedTime = 0;
+    const cfg = this.getLevelConfig(this.level);
+    this.lives = cfg.lives;
+    this.levelTimeRemaining = cfg.timeLimit;
     this.holdPiece = null;
     this.canHold = true;
     this.nextPiece = this.createPiece();
@@ -899,14 +914,55 @@ class Game {
     this.ui.overlay.classList.remove('hidden');
   }
 
+  awardProgrammingSuccess(blockCount) {
+    if (this.state !== 'playing') return;
+    const cfg = this.getLevelConfig(this.level);
+    const earned = cfg.pointsPerSuccess + blockCount * 20;
+    this.score += earned;
+    this.sound.compile(2);
+    this.particles.addPopup(
+      `+${earned} PROGRAM!`,
+      (COLS * BLOCK_SIZE) / 2,
+      Math.max(40, this.robot.gridY * BLOCK_SIZE),
+      '#38bdf8'
+    );
+    this.updateHUD();
+  }
+
+  handleFailedAttempt(reason = 'Failed attempt!') {
+    if (this.state !== 'playing') return;
+    this.lives = Math.max(0, this.lives - 1);
+    this.sound.gameOver();
+    this.particles.addPopup(
+      reason,
+      (COLS * BLOCK_SIZE) / 2,
+      Math.max(40, this.robot.gridY * BLOCK_SIZE),
+      '#f43f5e'
+    );
+    this.updateHUD();
+    if (this.lives <= 0) {
+      this.triggerGameOver();
+    }
+  }
+
+  triggerLevelComplete() {
+    this.state = 'completed';
+    this.sound.compile(4);
+    this.ui.overlayTitle.textContent = `LEVEL ${this.level} COMPLETE!`;
+    this.ui.overlayMsg.textContent = 'Great job! Ready for the next level?';
+    this.ui.btnStart.textContent = '▶ Next Level';
+    this.ui.overlay.classList.remove('hidden');
+  }
+
   updateHUD() {
     this.ui.score.textContent = this.score;
     this.ui.best.textContent = Math.max(this.highScore, this.score);
     this.ui.level.textContent = this.level;
     this.ui.lines.textContent = this.lines;
 
-    const mins = String(Math.floor(this.elapsedTime / 60)).padStart(2, '0');
-    const secs = String(Math.floor(this.elapsedTime % 60)).padStart(2, '0');
+    const t = Math.max(0, Math.ceil(this.levelTimeRemaining));
+    const mins = String(Math.floor(t / 60)).padStart(2, '0');
+    const secs = String(t % 60).padStart(2, '0');
     this.ui.timer.textContent = `${mins}:${secs}`;
 
     this.ui.lives.textContent = '❤️'.repeat(Math.max(0, this.lives)) || '💔';
@@ -921,7 +977,13 @@ class Game {
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
-    this.elapsedTime += dt;
+    this.levelTimeRemaining = Math.max(0, this.levelTimeRemaining - dt);
+    if (this.levelTimeRemaining <= 0) {
+      this.updateHUD();
+      this.triggerGameOver();
+      return;
+    }
+
     this.dropTimer += dt;
     if (this.dropTimer >= this.getDropInterval()) {
       this.dropTimer = 0;
@@ -999,8 +1061,9 @@ class ProgramWorkspace {
     repeat: { label: 'repeat(n) { }', icon: '⟳', cls: 'block-repeat' }
   };
 
-  constructor(robot = null) {
+  constructor(robot = null, game = null) {
     this.robot = robot;
+    this.game = game;
     this.container = document.getElementById('program-workspace');
     this.clearBtn = document.getElementById('btn-clear-workspace');
     this.blocks = [];
@@ -1024,7 +1087,11 @@ class ProgramWorkspace {
   }
 
   async execute() {
-    if (this.isRunning || this.blocks.length === 0) return;
+    if (this.isRunning) return;
+    if (this.blocks.length === 0) {
+      if (this.game) this.game.handleFailedAttempt('Empty program!');
+      return;
+    }
     this.isRunning = true;
 
     for (let i = 0; i < this.blocks.length; i++) {
@@ -1049,6 +1116,10 @@ class ProgramWorkspace {
     this.runningIndex = -1;
     this.isRunning = false;
     this.render();
+
+    if (this.game) {
+      this.game.awardProgrammingSuccess(this.blocks.length);
+    }
   }
 
   bindEvents() {
@@ -1245,5 +1316,5 @@ class ProgramWorkspace {
 
 window.addEventListener('DOMContentLoaded', () => {
   const game = new Game();
-  game.workspace = new ProgramWorkspace(game.robot);
+  game.workspace = new ProgramWorkspace(game.robot, game);
 });
