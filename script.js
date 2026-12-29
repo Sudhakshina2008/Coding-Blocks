@@ -392,6 +392,29 @@ class RobotCharacter {
     this.setGridPosition(this.gridX + dx, this.gridY + dy);
   }
 
+  turnLeft() {
+    const order = ['up', 'left', 'down', 'right'];
+    this.direction = order[(order.indexOf(this.direction) + 1) % 4];
+  }
+
+  turnRight() {
+    const order = ['up', 'right', 'down', 'left'];
+    this.direction = order[(order.indexOf(this.direction) + 1) % 4];
+  }
+
+  moveForward(cols = COLS, rows = ROWS) {
+    const delta = {
+      up: [0, -1],
+      down: [0, 1],
+      left: [-1, 0],
+      right: [1, 0]
+    }[this.direction];
+    const nx = Math.max(0, Math.min(cols - 1, this.gridX + delta[0]));
+    const ny = Math.max(0, Math.min(rows - 1, this.gridY + delta[1]));
+    this.gridX = nx;
+    this.gridY = ny;
+  }
+
   update(dt) {
     this.animTime += dt;
     const t = Math.min(1, dt * this.moveSpeed);
@@ -556,7 +579,7 @@ class Renderer {
     this.ctx.strokeRect(1, 1, w - 2, h - 2);
   }
 
-  renderMain(board, activePiece, ghostY, particles) {
+  renderMain(board, activePiece, ghostY, particles, robot = null) {
     this.ctx.clearRect(0, 0, COLS * BLOCK_SIZE, ROWS * BLOCK_SIZE);
     this.drawGrid();
 
@@ -602,6 +625,10 @@ class Renderer {
           }
         }
       }
+    }
+
+    if (robot) {
+      robot.draw(this.ctx, BLOCK_SIZE);
     }
 
     particles.draw(this.ctx);
@@ -666,6 +693,7 @@ class Game {
     this.ui.best.textContent = this.highScore;
 
     this.state = 'idle'; // idle | playing | paused | gameover
+    this.robot = new RobotCharacter(0, ROWS - 1);
     this.activePiece = null;
     this.nextPiece = null;
     this.holdPiece = null;
@@ -903,8 +931,9 @@ class Game {
     this.updateHUD();
 
     this.particles.update(dt);
+    this.robot.update(dt);
     const ghostY = this.activePiece ? this.getGhostY() : 0;
-    this.renderer.renderMain(this.board, this.activePiece, ghostY, this.particles);
+    this.renderer.renderMain(this.board, this.activePiece, ghostY, this.particles, this.robot);
 
     requestAnimationFrame(t => this.loop(t));
   }
@@ -970,20 +999,56 @@ class ProgramWorkspace {
     repeat: { label: 'repeat(n) { }', icon: '⟳', cls: 'block-repeat' }
   };
 
-  constructor() {
+  constructor(robot = null) {
+    this.robot = robot;
     this.container = document.getElementById('program-workspace');
     this.clearBtn = document.getElementById('btn-clear-workspace');
     this.blocks = [];
     this.selectedIndex = -1;
+    this.runningIndex = -1;
+    this.isRunning = false;
     this.dragSourceIndex = null;
     this.bindEvents();
     this.render();
   }
 
-  execute() {
-    if (this.blocks.length === 0) return;
-    this.container.classList.add('drag-over');
-    setTimeout(() => this.container.classList.remove('drag-over'), 250);
+  delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async runInstruction(cmd) {
+    if (!this.robot) return;
+    if (cmd === 'forward') this.robot.moveForward(COLS, ROWS);
+    else if (cmd === 'left') this.robot.turnLeft();
+    else if (cmd === 'right') this.robot.turnRight();
+  }
+
+  async execute() {
+    if (this.isRunning || this.blocks.length === 0) return;
+    this.isRunning = true;
+
+    for (let i = 0; i < this.blocks.length; i++) {
+      this.runningIndex = i;
+      this.render();
+
+      const cmd = this.blocks[i];
+      if (cmd === 'repeat') {
+        const prevCmd = i > 0 ? this.blocks[i - 1] : null;
+        if (prevCmd && prevCmd !== 'repeat') {
+          for (let r = 0; r < 2; r++) {
+            await this.runInstruction(prevCmd);
+            await this.delay(350);
+          }
+        }
+      } else {
+        await this.runInstruction(cmd);
+        await this.delay(350);
+      }
+    }
+
+    this.runningIndex = -1;
+    this.isRunning = false;
+    this.render();
   }
 
   bindEvents() {
@@ -1092,7 +1157,9 @@ class ProgramWorkspace {
     this.blocks.forEach((cmd, idx) => {
       const meta = ProgramWorkspace.VALID_COMMANDS[cmd];
       const item = document.createElement('div');
-      item.className = `workspace-block ${meta.cls}${idx === this.selectedIndex ? ' selected' : ''}`;
+      const selCls = idx === this.selectedIndex ? ' selected' : '';
+      const runCls = idx === this.runningIndex ? ' running' : '';
+      item.className = `workspace-block ${meta.cls}${selCls}${runCls}`;
       item.draggable = true;
       item.title = 'Click to select • Drag or Alt+↑/↓ to reorder • Del to remove';
       item.innerHTML = `<span>${meta.icon} ${meta.label}</span>`;
@@ -1178,5 +1245,5 @@ class ProgramWorkspace {
 
 window.addEventListener('DOMContentLoaded', () => {
   const game = new Game();
-  game.workspace = new ProgramWorkspace();
+  game.workspace = new ProgramWorkspace(game.robot);
 });

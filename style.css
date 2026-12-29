@@ -284,6 +284,12 @@ body {
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.7);
 }
 
+.workspace-block.running {
+  border-color: #10b981;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.85);
+  transform: scale(1.03);
+}
+
 .workspace-block.drop-before {
   box-shadow: 0 -3px 0 0 #38bdf8;
 }
