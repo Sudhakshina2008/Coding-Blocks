@@ -704,34 +704,72 @@ kbd {
   color: #0f172a;
 }
 
+@media (max-width: 1024px) {
+  .game-layout {
+    grid-template-columns: 168px minmax(180px, auto) 168px;
+    gap: 12px;
+  }
+
+  .panel-card {
+    padding: 10px;
+  }
+
+  .code-block {
+    padding: 7px 8px;
+    font-size: 0.72rem;
+  }
+}
+
 @media (max-width: 780px) {
+  body {
+    height: auto;
+    min-height: 100dvh;
+    overflow-y: auto;
+    align-items: flex-start;
+  }
+
+  .app-shell {
+    height: auto;
+  }
+
+  .top-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
   .game-layout {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
     justify-items: center;
-    gap: 10px;
+    gap: 12px;
   }
 
-  .left-panel {
-    display: none;
+  .canvas-stage {
+    height: auto;
+    width: min(320px, 92vw);
+    aspect-ratio: 1 / 2;
   }
 
+  .left-panel,
   .right-panel {
     width: 100%;
-    max-width: 340px;
+    max-width: 420px;
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 8px;
+    gap: 10px;
   }
 
+  .left-panel .panel-card,
   .right-panel .panel-card {
-    padding: 8px 12px;
+    flex: 1 1 180px;
+    padding: 10px;
   }
 
   .stats-card {
-    flex-direction: row;
-    gap: 14px;
+    flex-direction: column;
+    gap: 8px;
   }
 
   .touch-controls {
