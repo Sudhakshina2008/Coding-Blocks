@@ -14,7 +14,7 @@ const STORAGE_KEY = 'coding_blocks_high_score';
  */
 const LEVEL_CONFIGS = [
   { level: 1, timeLimit: 120, lives: 3, pointsPerSuccess: 150 },
-  { level: 2, timeLimit: 100, lives: 3, pointsPerSuccess: 250 },
+  { level: 2, timeLimit: 180, lives: 3, pointsPerSuccess: 250 },
   { level: 3, timeLimit: 90, lives: 2, pointsPerSuccess: 400 },
   { level: 4, timeLimit: 75, lives: 2, pointsPerSuccess: 600 }
 ];
@@ -42,6 +42,79 @@ function createLevel1Map() {
     map[wy][wx] = 'wall';
   }
   return map;
+}
+
+/**
+ * Level 2: Futuristic Blue Tech Arena (10x20)
+ * Features techFloor, techPath, techWall, switch, gate, and destination.
+ */
+function createLevel2Map() {
+  const map = Array.from({ length: ROWS }, () => Array(COLS).fill('techFloor'));
+  // Path from start (1,17) -> switch (2,14) -> gate (5,12) -> destination (8,10)
+  for (let x = 1; x <= 5; x++) map[17][x] = 'techPath';
+  for (let y = 14; y <= 17; y++) map[y][2] = 'techPath';
+  map[14][2] = 'switch';
+
+  for (let y = 12; y <= 17; y++) map[y][5] = 'techPath';
+  for (let x = 5; x <= 8; x++) map[12][x] = 'techPath';
+  for (let y = 10; y <= 12; y++) map[y][8] = 'techPath';
+
+  map[12][6] = 'gate'; // Controlled by switch at (2,14)
+  map[10][8] = 'destination';
+
+  // Futuristic tech walls
+  const walls = [
+    [4, 15], [4, 14], [4, 13],
+    [6, 13], [6, 11], [7, 11],
+    [1, 12], [2, 12], [3, 12]
+  ];
+  for (const [wx, wy] of walls) {
+    map[wy][wx] = 'techWall';
+  }
+  return map;
+}
+
+/**
+ * Moving Hazard (Cyber-Drone) patrolling between two grid coordinates.
+ */
+class MovingHazard {
+  constructor(x1, y1, x2, y2, speed = 1.6) {
+    this.x1 = x1;
+    this.y1 = y1;
+    this.x2 = x2;
+    this.y2 = y2;
+    this.speed = speed;
+    this.t = 0;
+    this.dir = 1;
+    this.gridX = x1;
+    this.gridY = y1;
+  }
+
+  update(dt) {
+    this.t += dt * this.speed * this.dir;
+    if (this.t >= 1) { this.t = 1; this.dir = -1; }
+    else if (this.t <= 0) { this.t = 0; this.dir = 1; }
+
+    this.gridX = Math.round(this.x1 + (this.x2 - this.x1) * this.t);
+    this.gridY = Math.round(this.y1 + (this.y2 - this.y1) * this.t);
+  }
+
+  draw(ctx, size) {
+    const cx = (this.x1 + (this.x2 - this.x1) * this.t + 0.5) * size;
+    const cy = (this.y1 + (this.y2 - this.y1) * this.t + 0.5) * size;
+    ctx.save();
+    ctx.fillStyle = '#f43f5e';
+    ctx.shadowColor = '#f43f5e';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffe4e6';
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 const BLOCK_TYPES = [
@@ -312,7 +385,12 @@ class TileRenderer {
     wall: { base: '#475569', light: '#64748b', dark: '#334155' },
     path: { base: '#d97706', light: '#fbbf24', dark: '#92400e' },
     destination: { base: '#0284c7', light: '#38bdf8', dark: '#0369a1' },
-    blocked: { base: '#be123c', light: '#fb7185', dark: '#881337' }
+    blocked: { base: '#be123c', light: '#fb7185', dark: '#881337' },
+    techFloor: { base: '#0c1e38', light: '#1e3a5f', dark: '#071324' },
+    techPath: { base: '#0e7490', light: '#22d3ee', dark: '#155e75' },
+    techWall: { base: '#1d4ed8', light: '#60a5fa', dark: '#1e3a8a' },
+    switch: { base: '#7c3aed', light: '#c4b5fd', dark: '#4c1d95' },
+    gate: { base: '#b45309', light: '#fbbf24', dark: '#78350f' }
   };
 
   static drawTile(ctx, type, gx, gy, size) {
@@ -392,6 +470,22 @@ class TileRenderer {
       ctx.moveTo(x + s * 0.72, y + s * 0.28);
       ctx.lineTo(x + s * 0.28, y + s * 0.72);
       ctx.stroke();
+    } else if (type === 'switch') {
+      ctx.fillStyle = colors.light;
+      ctx.beginPath();
+      ctx.arc(x + s * 0.5, y + s * 0.5, s * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'gate') {
+      ctx.strokeStyle = colors.light;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + s * 0.25, y + s * 0.2);
+      ctx.lineTo(x + s * 0.25, y + s * 0.8);
+      ctx.moveTo(x + s * 0.5, y + s * 0.2);
+      ctx.lineTo(x + s * 0.5, y + s * 0.8);
+      ctx.moveTo(x + s * 0.75, y + s * 0.2);
+      ctx.lineTo(x + s * 0.75, y + s * 0.8);
+      ctx.stroke();
     }
 
     ctx.restore();
@@ -446,8 +540,8 @@ class RobotCharacter {
     }[this.direction];
     const nx = Math.max(0, Math.min(cols - 1, this.gridX + delta[0]));
     const ny = Math.max(0, Math.min(rows - 1, this.gridY + delta[1]));
-    if (levelMap && (levelMap[ny][nx] === 'wall' || levelMap[ny][nx] === 'blocked')) {
-      return false; // Blocked by static wall
+    if (levelMap && (levelMap[ny][nx] === 'wall' || levelMap[ny][nx] === 'techWall' || levelMap[ny][nx] === 'blocked' || levelMap[ny][nx] === 'gate')) {
+      return false; // Blocked by static wall or closed gate
     }
     this.gridX = nx;
     this.gridY = ny;
@@ -618,7 +712,7 @@ class Renderer {
     this.ctx.strokeRect(1, 1, w - 2, h - 2);
   }
 
-  renderMain(board, activePiece, ghostY, particles, robot = null, levelMap = null) {
+  renderMain(board, activePiece, ghostY, particles, robot = null, levelMap = null, hazards = []) {
     this.ctx.clearRect(0, 0, COLS * BLOCK_SIZE, ROWS * BLOCK_SIZE);
     this.drawGrid();
 
@@ -675,6 +769,10 @@ class Renderer {
           }
         }
       }
+    }
+
+    if (hazards && hazards.length) {
+      for (const h of hazards) h.draw(this.ctx, BLOCK_SIZE);
     }
 
     if (robot) {
@@ -744,6 +842,7 @@ class Game {
 
     this.state = 'idle'; // idle | playing | paused | gameover
     this.levelMap = createLevel1Map();
+    this.hazards = [];
     this.robot = new RobotCharacter(1, 16);
     this.robot.direction = 'right';
     this.activePiece = null;
@@ -778,21 +877,40 @@ class Game {
     return LEVEL_CONFIGS[Math.min(levelNum - 1, LEVEL_CONFIGS.length - 1)];
   }
 
+  loadLevel(levelNum) {
+    this.level = levelNum;
+    const cfg = this.getLevelConfig(this.level);
+    this.lives = cfg.lives;
+    this.levelTimeRemaining = cfg.timeLimit;
+
+    if (levelNum === 2) {
+      this.levelMap = createLevel2Map();
+      this.hazards = [
+        new MovingHazard(3, 15, 3, 17, 1.2),
+        new MovingHazard(7, 12, 7, 14, 1.4)
+      ];
+      this.robot.gridX = 1;
+      this.robot.gridY = 17;
+      this.robot.visualX = 1;
+      this.robot.visualY = 17;
+      this.robot.direction = 'right';
+    } else {
+      this.levelMap = createLevel1Map();
+      this.hazards = [];
+      this.robot.gridX = 1;
+      this.robot.gridY = 16;
+      this.robot.visualX = 1;
+      this.robot.visualY = 16;
+      this.robot.direction = 'right';
+    }
+  }
+
   start() {
     this.board.reset();
     this.particles = new ParticleSystem();
     this.score = 0;
     this.lines = 0;
-    this.level = 1;
-    const cfg = this.getLevelConfig(this.level);
-    this.lives = cfg.lives;
-    this.levelTimeRemaining = cfg.timeLimit;
-    this.levelMap = createLevel1Map();
-    this.robot.gridX = 1;
-    this.robot.gridY = 16;
-    this.robot.visualX = 1;
-    this.robot.visualY = 16;
-    this.robot.direction = 'right';
+    this.loadLevel(1);
     this.holdPiece = null;
     this.canHold = true;
     this.nextPiece = this.createPiece();
@@ -1057,8 +1175,16 @@ class Game {
 
     this.particles.update(dt);
     this.robot.update(dt);
+    for (const h of this.hazards) {
+      h.update(dt);
+      if (h.gridX === this.robot.gridX && h.gridY === this.robot.gridY) {
+        this.handleFailedAttempt('Hit moving hazard!');
+        this.robot.gridX = 1;
+        this.robot.gridY = this.level === 2 ? 17 : 16;
+      }
+    }
     const ghostY = this.activePiece ? this.getGhostY() : 0;
-    this.renderer.renderMain(this.board, this.activePiece, ghostY, this.particles, this.robot, this.levelMap);
+    this.renderer.renderMain(this.board, this.activePiece, ghostY, this.particles, this.robot, this.levelMap, this.hazards);
 
     requestAnimationFrame(t => this.loop(t));
   }
@@ -1068,15 +1194,7 @@ class Game {
       if (this.state === 'paused') {
         this.togglePause();
       } else if (this.state === 'completed') {
-        this.level++;
-        const cfg = this.getLevelConfig(this.level);
-        this.lives = cfg.lives;
-        this.levelTimeRemaining = cfg.timeLimit;
-        this.robot.gridX = 1;
-        this.robot.gridY = 16;
-        this.robot.visualX = 1;
-        this.robot.visualY = 16;
-        this.robot.direction = 'right';
+        this.loadLevel(this.level + 1);
         this.state = 'playing';
         this.ui.overlay.classList.add('hidden');
         this.ui.overlayStats.classList.add('hidden');
@@ -1165,6 +1283,15 @@ class ProgramWorkspace {
       const moved = this.robot.moveForward(COLS, ROWS, map);
       if (!moved && this.game) {
         this.game.handleFailedAttempt('Hit a wall!');
+      }
+      if (map && map[this.robot.gridY][this.robot.gridX] === 'switch' && this.game) {
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (map[r][c] === 'gate') map[r][c] = 'techPath';
+          }
+        }
+        map[this.robot.gridY][this.robot.gridX] = 'techPath';
+        this.game.particles.addPopup('GATE OPENED!', (COLS * BLOCK_SIZE) / 2, this.robot.gridY * BLOCK_SIZE, '#c4b5fd');
       }
       if (map && map[this.robot.gridY][this.robot.gridX] === 'destination' && this.game) {
         this.game.awardProgrammingSuccess(this.blocks.length);
