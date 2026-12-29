@@ -364,6 +364,119 @@ class TileRenderer {
 }
 
 /**
+ * Cute animated 2D Robot Character with friendly face, glowing eyes,
+ * directional appearance, and smooth visual interpolation between grid cells.
+ */
+class RobotCharacter {
+  constructor(startGridX = 0, startGridY = 0) {
+    this.gridX = startGridX;
+    this.gridY = startGridY;
+    this.visualX = startGridX;
+    this.visualY = startGridY;
+    this.direction = 'down'; // 'up' | 'down' | 'left' | 'right'
+    this.animTime = 0;
+    this.moveSpeed = 12; // interpolation speed between cells
+  }
+
+  setGridPosition(gx, gy) {
+    if (gx > this.gridX) this.direction = 'right';
+    else if (gx < this.gridX) this.direction = 'left';
+    else if (gy > this.gridY) this.direction = 'down';
+    else if (gy < this.gridY) this.direction = 'up';
+
+    this.gridX = gx;
+    this.gridY = gy;
+  }
+
+  step(dx, dy) {
+    this.setGridPosition(this.gridX + dx, this.gridY + dy);
+  }
+
+  update(dt) {
+    this.animTime += dt;
+    const t = Math.min(1, dt * this.moveSpeed);
+    this.visualX += (this.gridX - this.visualX) * t;
+    this.visualY += (this.gridY - this.visualY) * t;
+  }
+
+  draw(ctx, tileSize) {
+    const bob = Math.sin(this.animTime * 5) * 1.5;
+    const cx = (this.visualX + 0.5) * tileSize;
+    const cy = (this.visualY + 0.5) * tileSize + bob;
+    const bodySize = tileSize * 0.72;
+    const half = bodySize / 2;
+
+    ctx.save();
+
+    // Soft shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+    ctx.beginPath();
+    ctx.ellipse(cx, (this.visualY + 0.88) * tileSize, half * 0.75, tileSize * 0.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Antenna
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - half);
+    ctx.lineTo(cx, cy - half - 5);
+    ctx.stroke();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(cx, cy - half - 6, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Rounded robot body
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(cx - half, cy - half, bodySize, bodySize, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Dark visor screen
+    const visorW = bodySize * 0.76;
+    const visorH = bodySize * 0.44;
+    const dirOffsetX = this.direction === 'left' ? -2.5 : this.direction === 'right' ? 2.5 : 0;
+    const dirOffsetY = this.direction === 'up' ? -2.5 : this.direction === 'down' ? 1.5 : 0;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(cx - visorW / 2 + dirOffsetX * 0.4, cy - visorH / 2 - 2 + dirOffsetY * 0.4, visorW, visorH, 4);
+    ctx.fill();
+
+    // Glowing eyes
+    ctx.fillStyle = '#38bdf8';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 7;
+    const eyeY = cy - 2 + dirOffsetY;
+    const eyeSpread = visorW * 0.24;
+    ctx.beginPath();
+    ctx.arc(cx - eyeSpread + dirOffsetX, eyeY, 2.4, 0, Math.PI * 2);
+    ctx.arc(cx + eyeSpread + dirOffsetX, eyeY, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Friendly smile (subtle, shifts slightly with direction)
+    if (this.direction !== 'up') {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx + dirOffsetX * 0.6, cy + 4 + dirOffsetY * 0.5, 3.2, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
  * Canvas Renderer for the main board, ghost piece, and preview canvases.
  */
 class Renderer {
