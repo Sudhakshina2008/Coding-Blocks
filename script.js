@@ -102,16 +102,23 @@ class MovingHazard {
   draw(ctx, size) {
     const cx = (this.x1 + (this.x2 - this.x1) * this.t + 0.5) * size;
     const cy = (this.y1 + (this.y2 - this.y1) * this.t + 0.5) * size;
+    const pulse = 1 + Math.sin(performance.now() * 0.01) * 0.15;
     ctx.save();
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.36 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.fillStyle = '#f43f5e';
     ctx.shadowColor = '#f43f5e';
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = 12;
     ctx.beginPath();
-    ctx.arc(cx, cy, size * 0.28, 0, Math.PI * 2);
+    ctx.arc(cx, cy, size * 0.26, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffe4e6';
     ctx.beginPath();
-    ctx.arc(cx, cy, size * 0.11, 0, Math.PI * 2);
+    ctx.arc(cx, cy, size * 0.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -484,6 +491,9 @@ class TileRenderer {
       ctx.arc(x + s * 0.5, y + s * 0.5, Math.max(2.5, s * 0.12), 0, Math.PI * 2);
       ctx.fill();
     } else if (type === 'destination') {
+      const glowPulse = 6 + Math.sin(performance.now() * 0.006) * 4;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = glowPulse;
       ctx.strokeStyle = colors.light;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -493,6 +503,7 @@ class TileRenderer {
       ctx.beginPath();
       ctx.arc(x + s * 0.5, y + s * 0.5, s * 0.1, 0, Math.PI * 2);
       ctx.fill();
+      ctx.shadowBlur = 0;
     } else if (type === 'blocked') {
       ctx.strokeStyle = colors.light;
       ctx.lineWidth = 2;
@@ -717,15 +728,21 @@ class Renderer {
     ctx.restore();
   }
 
-  drawGrid() {
+  drawGrid(level = 1) {
     const w = COLS * BLOCK_SIZE;
     const h = ROWS * BLOCK_SIZE;
 
-    // Smooth multi-stop arena background
+    // Smooth multi-stop arena background per level
     const bgGrad = this.ctx.createLinearGradient(0, 0, 0, h);
-    bgGrad.addColorStop(0, '#0b1224');
-    bgGrad.addColorStop(0.55, '#111936');
-    bgGrad.addColorStop(1, '#191336');
+    if (level === 2) {
+      bgGrad.addColorStop(0, '#071226');
+      bgGrad.addColorStop(0.55, '#0e2244');
+      bgGrad.addColorStop(1, '#12183a');
+    } else {
+      bgGrad.addColorStop(0, '#071a12');
+      bgGrad.addColorStop(0.55, '#0d2b1d');
+      bgGrad.addColorStop(1, '#0f2419');
+    }
     this.ctx.fillStyle = bgGrad;
     this.ctx.fillRect(0, 0, w, h);
 
@@ -761,9 +778,9 @@ class Renderer {
     this.ctx.strokeRect(1, 1, w - 2, h - 2);
   }
 
-  renderMain(board, activePiece, ghostY, particles, robot = null, levelMap = null, hazards = []) {
+  renderMain(board, activePiece, ghostY, particles, robot = null, levelMap = null, hazards = [], level = 1) {
     this.ctx.clearRect(0, 0, COLS * BLOCK_SIZE, ROWS * BLOCK_SIZE);
-    this.drawGrid();
+    this.drawGrid(level);
 
     if (levelMap) {
       for (let r = 0; r < ROWS; r++) {
@@ -1250,7 +1267,7 @@ class Game {
       }
     }
     const ghostY = this.activePiece ? this.getGhostY() : 0;
-    this.renderer.renderMain(this.board, this.activePiece, ghostY, this.particles, this.robot, this.levelMap, this.hazards);
+    this.renderer.renderMain(this.board, this.activePiece, ghostY, this.particles, this.robot, this.levelMap, this.hazards, this.level);
 
     requestAnimationFrame(t => this.loop(t));
   }
